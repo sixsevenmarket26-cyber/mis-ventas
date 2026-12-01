@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed() { return request.auth != null; }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function activo() {
+      return signed()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfil().activo == true;
+    }
+    function admin() { return activo() && perfil().rol == 'admin'; }
+
+    // Marca de que ya existe el primer administrador
+    match /config/setup {
+      allow read: if true;
+      allow create: if signed() && request.resource.data.owner == request.auth.uid;
+    }
+    // Datos del negocio para el comprobante
+    match /config/negocio {
+      allow read: if activo();
+      allow write: if admin();
+    }
+
+    match /usuarios/{uid} {
+      allow read: if admin() || (signed() && request.auth.uid == uid);
+      // El primer usuario se crea a sí mismo como administrador, una sola vez
+      allow create: if admin() || (
+        signed() && uid == request.auth.uid
+        && request.resource.data.rol == 'admin'
+        && !exists(/databases/$(database)/documents/config/setup)
+        && getAfter(/databases/$(database)/documents/config/setup).data.owner == request.auth.uid);
+      allow update, delete: if admin();
+    }
+
+    match /productos/{id} {
+      allow read: if activo();
+      allow create, delete: if admin();
+      // El vendedor solo puede cambiar la existencia (al vender)
+      allow update: if admin() || (activo()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+    }
+
+    match /ventas/{id} {
+      allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid;
+      // El vendedor solo puede pedir que se anule su venta
+      allow update: if admin() || (activo() && resource.data.vendedor == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulacion']));
+      allow delete: if admin();
+    }
+
+    match /compras/{id} {
+      allow read, write: if admin();
+    }
+  }
+}
