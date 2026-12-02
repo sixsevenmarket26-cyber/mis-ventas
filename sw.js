@@ -1,5 +1,5 @@
 // Mis Ventas: guarda la app para abrirla sin internet y se actualiza sola.
-const CACHE = 'mis-ventas-v1';
+const CACHE = 'mis-ventas-v2';
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

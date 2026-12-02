@@ -50,6 +50,11 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Costos de la mercadería: solo administradores
+    match /costos/{id} {
+      allow read, write: if admin();
+    }
+
     match /compras/{id} {
       allow read, write: if admin();
     }
