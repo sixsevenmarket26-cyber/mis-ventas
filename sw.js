@@ -1,5 +1,6 @@
 // Mis Ventas: guarda la app para abrirla sin internet y se actualiza sola.
-const CACHE = 'mis-ventas-v2';
+const CACHE = 'mis-ventas-v3';
+// version.json nunca se guarda: siempre se consulta en internet
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -22,8 +23,9 @@ self.addEventListener('fetch', e => {
   const propio = url.origin === self.location.origin;
   const libreria = /gstatic\.com|cdnjs\.cloudflare\.com|fonts\.googleapis\.com/.test(url.hostname);
   if (!propio && !libreria) return;
+  if (propio && url.pathname.endsWith('version.json')) return;
   if (propio) {
-    e.respondWith(fetch(req).then(r => {
+    e.respondWith(fetch(req.url, {cache: 'no-cache'}).then(r => {
       const copia = r.clone(); caches.open(CACHE).then(c => c.put(req, copia)); return r;
     }).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
   } else {
