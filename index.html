@@ -117,6 +117,10 @@ nav a.on{color:#06223b;background:var(--sky);font-weight:700}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ok);color:#062a1b;font-weight:600;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;text-align:center;z-index:9}
 #toast.on{opacity:1}#toast.err{background:var(--pink);color:#1a0610}
 .hide{display:none!important}
+.mnav{display:flex;align-items:center;gap:8px}.mnav b{flex:1;text-align:center;font-size:19px}.mnav button{min-width:52px;font-size:22px;font-weight:700}
+.dr{display:block;width:100%;text-align:left;padding:8px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;min-height:0}
+.dr .t1{display:flex;justify-content:space-between;gap:8px}.dr .t1 b{color:var(--sky);white-space:nowrap}.dr small{color:var(--mut);font-size:13px}
+.dr i{display:block;height:6px;border-radius:3px;background:var(--sky);margin-top:4px;opacity:.75}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:380px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cl{grid-template-columns:minmax(0,1fr) 56px 76px 36px}}
 </style>
@@ -213,15 +217,18 @@ nav a.on{color:#06223b;background:var(--sky);font-weight:700}
 
   <!-- REPORTE / MIS VENTAS -->
   <section id="t-rep" class="hide">
-    <div class="row f">
+    <div class="seg adm" id="repSeg"><button data-v="dia" class="on">Por día</button><button data-v="mes">Por mes</button></div>
+    <div class="mnav f hide" id="rMesRow"><button id="mPrev" aria-label="Mes anterior">‹</button><b id="mTxt"></b><button id="mNext" aria-label="Mes siguiente">›</button></div>
+    <div class="row f" id="rDiaRow">
       <div><label for="rFecha">Día</label><input id="rFecha" type="date"></div>
       <div class="adm"><label for="rFil">Mostrar</label><select id="rFil"><option value="todas">Todas</option><option value="pendiente">Pendientes de facturar</option><option value="facturado">Ya facturadas</option><option value="anulacion">Con anulación pedida</option></select></div>
     </div>
     <div class="f adm"><label for="rVen">Vendedor</label><select id="rVen"><option value="">Todos</option></select></div>
     <div class="stats" id="stats"></div>
     <div class="card adm" id="utilCard"></div>
+    <div class="card hide" id="diasCard"></div>
     <div class="card" id="itemsCard"></div>
-    <div class="acts f adm"><button class="sm" data-x="dia">Excel del día</button><button class="sm" data-x="mes">Excel del mes</button></div>
+    <div class="acts f adm"><button class="sm" data-x="dia" id="xDia">Excel del día</button><button class="sm" data-x="mes">Excel del mes</button></div>
     <div id="lista"></div>
   </section>
 
@@ -324,7 +331,7 @@ nav a.on{color:#06223b;background:var(--sky);font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
-const VERSION='1.2';
+const VERSION='1.3';
 const firebaseConfig={apiKey:"AIzaSyCcUE_oJ9tvxVRBPHzMNSb8oGyh4UPbqWw",authDomain:"mis-ventas-1d992.firebaseapp.com",projectId:"mis-ventas-1d992",storageBucket:"mis-ventas-1d992.firebasestorage.app",messagingSenderId:"472035947697",appId:"1:472035947697:web:233bb9502130fee9d09e90"};
 
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -353,7 +360,7 @@ let creando=false, me=null, uid=null, esAdmin=false, unsubs=[], meUnsub=null;
 const vm={}, km={}, subsMes={};
 let prods=[], neg={}, usuarios=[], costos={}, uDelConf=null;
 let cart=[], venta=null, step='pick', editId=null, editBase=null, ultima=null, ultimaBlob=null, busq='';
-let repFecha=hoy(), filtro='todas', filVen='', abierto=null, confirmDel=null;
+let repFecha=hoy(), repModo='dia', repMes=hoy().slice(0,7), filtro='todas', filVen='', abierto=null, confirmDel=null;
 let pEdit=null, pImg='', pDelConf=null, kLines=[], kDelConf=null, tabActual='vender';
 const nuevaVenta=()=>({tipo:'CF',fecha:hoy(),cliente:{nombre:'',doc:'',nrc:''},nota:'',pago:'',recibido:''});
 venta=nuevaVenta();
@@ -632,7 +639,11 @@ function detalle(v){
 }
 function renderRep(){
   if(!uid)return;
-  let a=delDia(repFecha);if(esAdmin&&filVen)a=a.filter(v=>v.vendedor===filVen);
+  if(!esAdmin)repModo='dia';
+  const M=repModo==='mes',per=M?'mes':'día';
+  $('#rDiaRow').classList.toggle('hide',M);$('#rMesRow').classList.toggle('hide',!M);$('#diasCard').classList.toggle('hide',!M);$('#lista').classList.toggle('hide',M);$('#xDia').classList.toggle('hide',M);
+  $('#mTxt').textContent=mesTxt(repMes);$('#mNext').disabled=repMes>=hoy().slice(0,7);
+  let a=M?(vm[repMes]||[]):delDia(repFecha);if(esAdmin&&filVen)a=a.filter(v=>v.vendedor===filVen);
   const sum=x=>x.reduce((s,v)=>s+(+v.total||0),0);
   const porPago={};a.forEach(v=>porPago[v.pago||'—']=(porPago[v.pago||'—']||0)+(+v.total||0));
   const pagosH=Object.entries(porPago).map(([k,v])=>`<div class="st"><span>${esc(k)}</span><b>${fm(v)}</b></div>`).join('');
@@ -640,7 +651,7 @@ function renderRep(){
     const pend=a.filter(v=>v.estado!=='facturado'),cf=a.filter(v=>v.tipo!=='CCF'),ccf=a.filter(v=>v.tipo==='CCF'),anu=a.filter(v=>v.anulacion&&v.anulacion.pedida);
     const tot=sum(a),g=a.reduce((s,v)=>s+grav(+v.total||0),0);
     const porVen={};a.forEach(v=>porVen[v.vendedorNombre||'—']=(porVen[v.vendedorNombre||'—']||0)+(+v.total||0));
-    $('#stats').innerHTML=`<div class="st"><span>Total del día</span><b>${fm(tot)}</b></div>
+    $('#stats').innerHTML=`<div class="st"><span>Total del ${per}</span><b>${fm(tot)}</b></div>
       <div class="st p"><span>Pendientes de facturar</span><b>${pend.length} · ${fm(sum(pend))}</b></div>
       <div class="st"><span>Consumidor Final (${cf.length})</span><b>${fm(sum(cf))}</b></div>
       <div class="st"><span>Crédito Fiscal (${ccf.length})</span><b>${fm(sum(ccf))}</b></div>
@@ -648,9 +659,10 @@ function renderRep(){
       ${anu.length?`<div class="st p"><span>Anulaciones pedidas</span><b>${anu.length}</b></div>`:''}
       ${pagosH}${Object.entries(porVen).map(([k,v])=>`<div class="st"><span>Vendió ${esc(k)}</span><b>${fm(v)}</b></div>`).join('')}`;
   }else{
-    $('#stats').innerHTML=`<div class="st"><span>Mis ventas del día</span><b>${fm(sum(a))}</b></div><div class="st"><span>N° de ventas</span><b>${a.length}</b></div>${pagosH}`;
+    $('#stats').innerHTML=`<div class="st"><span>Mis ventas del ${per}</span><b>${fm(sum(a))}</b></div><div class="st"><span>N° de ventas</span><b>${a.length}</b></div>${pagosH}`;
   }
-  renderItems(a);
+  renderItems(a,per);
+  if(M){renderDias(a);return}
   const vis=a.filter(v=>!esAdmin||filtro==='todas'||(filtro==='anulacion'?(v.anulacion&&v.anulacion.pedida):filtro==='facturado'?v.estado==='facturado':v.estado!=='facturado'));
   $('#lista').innerHTML=vis.length?vis.map(v=>{const c=v.cliente||{},done=v.estado==='facturado',an=v.anulacion&&v.anulacion.pedida;
     return `<div class="tk${an?' anu':done?' done':''}"><button class="tkh" data-open="${esc(v.id)}" aria-expanded="${abierto===v.id}">
@@ -659,17 +671,26 @@ function renderRep(){
       <span class="t">${fm(v.total)}</span></button>${abierto===v.id?detalle(v):''}</div>`}).join('')
     :`<p class="empty">${a.length?'No hay ventas con ese filtro.':'No hay ventas el '+fTxt(repFecha)+'.'}</p>`;
 }
+const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function mesTxt(m){const [y,n]=m.split('-');return MESES[+n-1]+' '+y}
+function mesMas(m,k){let [y,n]=m.split('-').map(Number);n+=k;while(n<1){n+=12;y--}while(n>12){n-=12;y++}return y+'-'+pad(n)}
+function renderDias(a){
+  const d={};a.forEach(v=>{const x=d[v.fecha]||(d[v.fecha]={n:0,t:0});x.n++;x.t+=+v.total||0});
+  const L=Object.entries(d).sort((x,y)=>y[0].localeCompare(x[0])),mx=Math.max(1,...L.map(x=>x[1].t)),dias=L.length;
+  $('#diasCard').innerHTML=`<h2>Ventas por día</h2>`+(dias?`<p class="note">${dias} ${dias===1?'día':'días'} con ventas · promedio ${fm(a.reduce((s,v)=>s+(+v.total||0),0)/dias)} por día. Toca un día para ver sus ventas.</p>`+L.map(([f,x])=>`<button class="dr" data-dia="${esc(f)}"><span class="t1"><span>${fTxt(f)}<small> · ${x.n} ${x.n===1?'venta':'ventas'}</small></span><b>${fm(x.t)}</b></span><i style="width:${Math.max(3,x.t/mx*100).toFixed(1)}%"></i></button>`).join(''):`<p class="empty">No hay ventas en ${mesTxt(repMes)}.</p>`);
+}
+function setModo(m){if(!esAdmin)m='dia';repModo=m;$$('#repSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===m));abierto=null;if(m==='mes')ensureMes(repMes);renderRep();window.scrollTo(0,0)}
 function agrupar(a){const m={};a.forEach(v=>(v.items||[]).forEach(i=>{const k=(i.pid||'')+'|'+i.d+'|'+i.p;const x=m[k]||(m[k]={d:i.d,p:+i.p,q:0,v:0,c:0,sc:false});if(i.c==null&&(!i.pid||costos[i.pid]==null))x.sc=true;x.q=r3(x.q+(+i.q||0));x.v+=(+i.q||0)*(+i.p||0);x.c+=(+i.q||0)*costoItem(i)}));
   return Object.values(m).sort((x,y)=>y.v-x.v)}
-function renderItems(a){
+function renderItems(a,per){
   const g=agrupar(a),tv=g.reduce((s,x)=>s+x.v,0),ts=g.reduce((s,x)=>s+x.v/1.13,0),tc=g.reduce((s,x)=>s+x.c,0),tu=ts-tc;
-  if(esAdmin){$('#utilCard').innerHTML=`<h2>Utilidad del día</h2><div class="stats" style="margin:0">
+  if(esAdmin){$('#utilCard').innerHTML=`<h2>Utilidad del ${per}</h2><div class="stats" style="margin:0">
       <div class="st"><span>Ventas sin IVA</span><b>${fm(ts)}</b></div><div class="st"><span>Costo de lo vendido</span><b>${fm(tc)}</b></div>
       <div class="st u"><span>Utilidad bruta</span><b>${fm(tu)}</b></div><div class="st u"><span>Margen</span><b>${ts?(tu/ts*100).toFixed(1):'0.0'}%</b></div></div>
       <p class="note">Utilidad = ventas sin IVA − costo de la mercadería (sin IVA).</p>`}
   $('#itemsCard').innerHTML=`<h2>${esAdmin?'Productos vendidos':'Productos que vendí'}</h2>`+(g.length?g.map(x=>{const u=x.v/1.13-x.c;
     return `<div class="it2"><div class="t1"><span>${esc(x.d)}</span><span>${esc(x.q)} u.</span></div><div class="g${esAdmin?'':' v2'}"><div>P. venta<b>${fm(x.p)}</b></div><div>Venta<b>${fm(x.v)}</b></div>${esAdmin?`<div>Costo<b>${x.sc?'<span class="low">Sin costo</span>':fm(x.c)}</b></div><div class="ok">Utilidad<b>${fm(u)}</b></div>`:''}</div></div>`}).join('')
-    +`<div class="tot2">Totales: Venta <b>${fm(tv)}</b>${esAdmin?` · Costo <b>${fm(tc)}</b> · Utilidad <b style="color:var(--ok)">${fm(tu)}</b>`:''}</div>`:'<p class="empty">Sin productos vendidos este día.</p>');
+    +`<div class="tot2">Totales: Venta <b>${fm(tv)}</b>${esAdmin?` · Costo <b>${fm(tc)}</b> · Utilidad <b style="color:var(--ok)">${fm(tu)}</b>`:''}</div>`:`<p class="empty">Sin productos vendidos este ${per}.</p>`);
 }
 function textoVenta(v){
   const ccf=v.tipo==='CCF',c=v.cliente||{},t=+v.total||0;
@@ -681,6 +702,10 @@ function textoVenta(v){
 }
 function reponer(bt,items,signo){(items||[]).forEach(i=>{if(i.pid&&prodById(i.pid))bt.update(db.collection('productos').doc(i.pid),{stock:inc(signo*i.q)})})}
 $('#rFecha').addEventListener('input',e=>{repFecha=e.target.value||hoy();abierto=null;ensureMes(repFecha.slice(0,7));renderRep()});
+$('#repSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)setModo(b.dataset.v)});
+$('#mPrev').addEventListener('click',()=>{repMes=mesMas(repMes,-1);ensureMes(repMes);renderRep()});
+$('#mNext').addEventListener('click',()=>{if(repMes<hoy().slice(0,7)){repMes=mesMas(repMes,1);ensureMes(repMes);renderRep()}});
+$('#diasCard').addEventListener('click',e=>{const b=e.target.closest('[data-dia]');if(!b)return;repFecha=b.dataset.dia;$('#rFecha').value=repFecha;setModo('dia')});
 $('#rFil').addEventListener('change',e=>{filtro=e.target.value;renderRep()});
 $('#rVen').addEventListener('change',e=>{filVen=e.target.value;renderRep()});
 $('#lista').addEventListener('click',async e=>{
@@ -817,7 +842,7 @@ function cargaXLSX(){return cargaXLSX.p||(cargaXLSX.p=new Promise((ok,no)=>{if(w
 function hoja(aoa,anchos,money){const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=anchos.map(w=>({wch:w}));const R=XLSX.utils.decode_range(ws['!ref']);
   for(let r=1;r<=R.e.r;r++)for(const c of money){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell&&(cell.t==='n'||cell.f))cell.z='#,##0.00'}return ws}
 $$('[data-x]').forEach(b=>b.addEventListener('click',async()=>{
-  const mes=repFecha.slice(0,7),dia=b.dataset.x==='dia';
+  const dia=b.dataset.x==='dia'&&repModo!=='mes',mes=repModo==='mes'?repMes:repFecha.slice(0,7);
   let a=(vm[mes]||[]).filter(v=>!dia||v.fecha===repFecha);if(filVen)a=a.filter(v=>v.vendedor===filVen);
   a.sort((x,y)=>(x.fecha+(x.hora||'')).localeCompare(y.fecha+(y.hora||'')));
   const k=(km[mes]||[]).filter(v=>!dia||v.fecha===repFecha).sort((x,y)=>String(x.fecha).localeCompare(String(y.fecha)));
