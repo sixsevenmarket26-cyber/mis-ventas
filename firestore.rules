@@ -58,5 +58,22 @@ service cloud.firestore {
     match /compras/{id} {
       allow read, write: if admin();
     }
+
+    // Gastos: el vendedor ingresa los suyos con foto y quedan por revisar; el administrador aprueba
+    match /gastos/{id} {
+      allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid
+        && (admin() || request.resource.data.estado == 'revisar');
+      allow update: if admin();
+      allow delete: if admin() || (activo() && resource.data.vendedor == request.auth.uid
+        && resource.data.estado == 'revisar');
+    }
+
+    // Fotos de tiquetes (gastos y productos comprados para el cliente)
+    match /fotos/{id} {
+      allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid;
+      allow delete: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
+    }
   }
 }
