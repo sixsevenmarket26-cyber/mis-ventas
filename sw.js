@@ -1,5 +1,5 @@
 // Mis Ventas: guarda la app para abrirla sin internet y se actualiza sola.
-const CACHE = 'mis-ventas-v14';
+const CACHE = 'mis-ventas-v15';
 // version.json nunca se guarda: siempre se consulta en internet
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
