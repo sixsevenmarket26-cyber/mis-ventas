@@ -38,12 +38,14 @@ service cloud.firestore {
       allow create, delete: if admin();
       // El vendedor solo puede cambiar la existencia (al vender)
       allow update: if admin() || (activo()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'stockL']));
     }
 
     match /ventas/{id} {
-      allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
-      allow create: if activo() && request.resource.data.vendedor == request.auth.uid;
+      // Solo el administrador ve las ventas; el vendedor únicamente las registra
+      allow read: if admin();
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid
+        && (admin() || request.resource.data.get('corte', '') == '');
       // El vendedor solo puede pedir que se anule su venta
       allow update: if admin() || (activo() && resource.data.vendedor == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulacion']));
@@ -55,6 +57,17 @@ service cloud.firestore {
       allow read, write: if admin();
     }
 
+    // Cortes: los hace el administrador; el vendedor solo ve los suyos
+    match /cortes/{id} {
+      allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
+      allow write: if admin();
+    }
+
+    // Traslados de mercadería entre Depósito y Local
+    match /traslados/{id} {
+      allow read, write: if admin();
+    }
+
     match /compras/{id} {
       allow read, write: if admin();
     }
@@ -63,7 +76,7 @@ service cloud.firestore {
     match /gastos/{id} {
       allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
       allow create: if activo() && request.resource.data.vendedor == request.auth.uid
-        && (admin() || request.resource.data.estado == 'revisar');
+        && (admin() || (request.resource.data.estado == 'revisar' && request.resource.data.get('corte', '') == ''));
       allow update: if admin();
       allow delete: if admin() || (activo() && resource.data.vendedor == request.auth.uid
         && resource.data.estado == 'revisar');
