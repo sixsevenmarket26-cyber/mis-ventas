@@ -57,10 +57,36 @@ service cloud.firestore {
       allow read, write: if admin();
     }
 
-    // Cortes: los hace el administrador; el vendedor solo ve los suyos
+    // Cortes: los hace el administrador; el vendedor ve donde facturó o entregó el dinero
     match /cortes/{id} {
-      allow read: if admin() || (activo() && resource.data.vendedor == request.auth.uid);
+      allow read: if admin() || (activo() && request.auth.uid in resource.data.ven);
       allow write: if admin();
+    }
+
+    // Empleados: nombre y bono los ve quien factura; el pago semanal solo el administrador
+    match /empleados/{id} {
+      allow read: if activo();
+      allow write: if admin();
+    }
+    match /sueldos/{id} {
+      allow read, write: if admin();
+    }
+    match /pagos/{id} {
+      allow read, write: if admin();
+    }
+    // Ventas a empleados: el vendedor las registra y solo el administrador las aprueba
+    match /vales/{id} {
+      allow read: if activo();
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid
+        && (admin() || (request.resource.data.estado == 'revisar' && request.resource.data.corte == ''));
+      allow update, delete: if admin();
+    }
+    // Averías: solo administradores
+    match /averias/{id} {
+      allow read, write: if admin();
+    }
+    match /valescosto/{id} {
+      allow read, write: if admin();
     }
 
     // Traslados de mercadería entre Depósito y Local
