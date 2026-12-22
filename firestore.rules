@@ -63,6 +63,38 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    // Cuentas por cobrar: el vendedor las crea al vender y solo puede bajar el saldo al cobrar
+    match /creditos/{id} {
+      allow read: if activo();
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid
+        || admin();
+      allow update: if admin() || (activo()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saldo', 'abonado'])
+        && request.resource.data.saldo < resource.data.saldo && request.resource.data.saldo >= 0);
+      allow delete: if admin();
+    }
+    match /abonos/{id} {
+      allow read: if activo();
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid
+        && request.resource.data.monto > 0 && request.resource.data.corte == '';
+      allow update, delete: if admin();
+    }
+
+    // Envases que deben los clientes: el vendedor los anota y solo puede bajar la deuda
+    match /envases/{id} {
+      allow read: if activo();
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid;
+      allow update: if admin() || (activo()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'saldo'])
+        && request.resource.data.saldo < resource.data.saldo && request.resource.data.saldo >= 0);
+      allow delete: if admin();
+    }
+    match /envmov/{id} {
+      allow read: if activo();
+      allow create: if activo() && request.resource.data.vendedor == request.auth.uid;
+      allow update, delete: if admin();
+    }
+
     // Empleados: nombre y bono los ve quien factura; el pago semanal solo el administrador
     match /empleados/{id} {
       allow read: if activo();
