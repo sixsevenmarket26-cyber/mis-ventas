@@ -180,6 +180,7 @@ nav a{font-size:14px}
 
   <!-- VENDER -->
   <section id="t-vender">
+    <div id="cuadB" class="alerta hide" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b id="cuadBT"></b><button class="sm" id="cuadX">Cancelar</button></div>
     <div id="s-pick">
       <div class="pto"><label>¿Dónde es la venta?</label><div class="seg"><button data-pto="Local">Local</button><button data-pto="Depósito">Depósito</button></div></div>
       <div id="modoE" class="hide"><div class="seg"><button data-emp="0" class="on">Venta normal</button><button data-emp="1">Venta a empleado</button></div></div>
@@ -254,6 +255,7 @@ nav a{font-size:14px}
         <p class="note">Toca <b>Enviar imagen</b> para mandársela al cliente por WhatsApp.</p>
         <img id="recImg" class="recibo" alt="Comprobante de la venta">
         <button class="pri" id="impV" style="width:100%;margin-top:12px">Imprimir tiquete</button>
+        <button id="volCuad" class="hide" style="width:100%;margin-top:12px;background:var(--sky);color:#06223b;font-weight:700"></button>
         <div class="acts"><button id="dlImg">Enviar imagen</button><button id="nueva">Nueva venta</button></div>
       </div>
     </div>
@@ -509,7 +511,7 @@ nav a{font-size:14px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
-const VERSION='1.13';
+const VERSION='1.14';
 const firebaseConfig={apiKey:"AIzaSyCcUE_oJ9tvxVRBPHzMNSb8oGyh4UPbqWw",authDomain:"mis-ventas-1d992.firebaseapp.com",projectId:"mis-ventas-1d992",storageBucket:"mis-ventas-1d992.firebasestorage.app",messagingSenderId:"472035947697",appId:"1:472035947697:web:233bb9502130fee9d09e90"};
 
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -677,7 +679,7 @@ function ensureMes(mes){
   {let g=db.collection('gastos').where('mes','==',mes);if(!esAdmin)g=g.where('vendedor','==',uid);unsubs.push(g.onSnapshot(s=>{gm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderGastos();renderCuad();if(tabActual==='rep')renderRep()},e=>errW(e)))}
   if(esAdmin)unsubs.push(db.collection('compras').where('mes','==',mes).onSnapshot(s=>{km[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCompras()},()=>{}));
   unsubs.push(db.collection('envmov').where('mes','==',mes).onSnapshot(s=>{emv[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCred()},()=>{}));
-  unsubs.push(db.collection('abonos').where('mes','==',mes).onSnapshot(s=>{abm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCred();renderCuad()},()=>{}));
+  unsubs.push(db.collection('abonos').where('mes','==',mes).onSnapshot(s=>{abm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCred();renderCuad();if(tabActual==='rep')renderRep()},()=>{}));
   if(esAdmin)[['valescosto',vcm],['pagos',pgm],['averias',avm]].forEach(([c,m])=>unsubs.push(db.collection(c).where('mes','==',mes).onSnapshot(s=>{m[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderRep();if(m===avm)renderAver()},()=>{})));
   if(esAdmin)unsubs.push(db.collection('cortes').where('mes','==',mes).onSnapshot(s=>{cm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));cm[mes].forEach(c=>{if(!c.ven&&c.vendedor)db.collection('cortes').doc(c.id).update({ven:[c.vendedor]}).catch(()=>{})});renderCortes()},()=>{}));
   else if(!subsMes.cor){subsMes.cor=true;unsubs.push(db.collection('cortes').where('ven','array-contains',uid).onSnapshot(s=>{for(const k in cm)delete cm[k];s.docs.forEach(d=>{const c={...d.data(),id:d.id};(cm[c.mes]||(cm[c.mes]=[])).push(c)});renderCortes()},()=>{}))}
@@ -764,7 +766,7 @@ $('#modoE').addEventListener('click',e=>{const b=e.target.closest('[data-emp]');
 function pintaPunto(){$('#modoE').classList.toggle('hide',venta.punto!=='Local'||!!editId);$$('[data-emp]').forEach(b=>b.classList.toggle('on',(b.dataset.emp==='1')===venta.emp));pintaEmpV();$$('[data-pto]').forEach(b=>b.classList.toggle('on',b.dataset.pto===venta.punto))}
 $$('.pto').forEach(x=>x.addEventListener('click',e=>{const b=e.target.closest('[data-pto]');if(b)cambiarPunto(b.dataset.pto)}));
 function irPaso(s){step=s;['pick','res','pago','listo'].forEach(k=>$('#s-'+k).classList.toggle('hide',k!==s));
-  if(s==='pick')renderGrid();if(s==='res')renderRes();if(s==='pago')renderPago();renderCartbar();window.scrollTo(0,0)}
+  if(s==='pick')renderGrid();if(s==='res')renderRes();if(s==='pago')renderPago();pintaCuadR();renderCartbar();window.scrollTo(0,0)}
 const cNC=i=>venta.punto==='Local'||isNC(i);
 function pintaTot(){const t=totalCart(),f=r2(cart.reduce((s,i)=>s+(cNC(i)?0:i.q*i.p),0));$('#tot').textContent=fm(t);$('#tot2').textContent=fm(t);
   $('#ivaTxt').textContent=venta.emp?'Precio de empleado':venta.punto==='Local'?'Sin IVA (no contribuyente)':(venta.tipo==='CCF'?('Sin IVA '+fm(grav(f)+t-f)+' · IVA '+fm(ivaDe(f))):('IVA incluido '+fm(ivaDe(f))))+(t>f?' · No contribuyente '+fm(t-f):'')}
@@ -846,6 +848,8 @@ $('#confirmar').addEventListener('click',()=>{
   const doc={...base,fecha,mes:fecha.slice(0,7),punto:venta.punto,tipo:venta.tipo,cliente:{nombre:venta.cliente.nombre.trim(),doc:venta.cliente.doc.trim(),nrc:venta.tipo==='CCF'?venta.cliente.nrc.trim():''},items,total,pago:venta.pago,recibido:rec,cambio:rec==null?null:r2(rec-total),nota:venta.nota.trim()};
   if(alCr)doc.cred={tel:venta.cred.tel.trim(),vence:venta.cred.vence||'',ini:eraCr?yaAb:iniA};else delete doc.cred;
   if(envs.length)doc.env=envs;
+  const cor0=editBase&&editBase.corte&&editBase.corte!=='-'?editBase.corte:'';
+  if(cor0){const k=todos(cm).find(x=>x.id===cor0);if(puntoDe(editBase)!==venta.punto||(k&&k.dia&&k.dia!==fecha))doc.corte=''}
   delete doc.id;delete doc.anulacion;if(esAdmin)doc.costoFijado=true;else delete doc.costoFijado;
   const delta={},suma=(pt,pid,q)=>{const d=delta[pid]||(delta[pid]={}),c=campoDe(pid,pt);d[c]=(d[c]||0)+q};
   if(editBase)(editBase.items||[]).forEach(i=>comps(i).forEach(c=>suma(puntoDe(editBase),c.pid,c.q)));
@@ -861,11 +865,12 @@ $('#confirmar').addEventListener('click',()=>{
   if(!alCr&&eraCr)bt.delete(db.collection('creditos').doc(ref.id));
   for(const [pid,d] of Object.entries(delta)){const u={};for(const c in d)if(r3(d[c]))u[c]=inc(r3(d[c]));if(Object.keys(u).length&&prodById(pid))bt.update(db.collection('productos').doc(pid),u)}
   bt.commit().catch(errW);   // funciona también sin internet: se envía cuando vuelva la conexión
+  if(cor0&&esAdmin)recalcCorte(cor0);
   ensureMes(doc.mes);ultima={...doc,id:ref.id};cart=[];editId=null;editBase=null;venta=nuevaVenta();
   $('#listoV').classList.remove('hide');$('#listoE').classList.add('hide');irPaso('listo');mostrarRecibo(ultima);
 });
-$('#nuevaE').addEventListener('click',()=>irPaso('pick'));
-$('#nueva').addEventListener('click',()=>{ultima=null;irPaso('pick')});
+$('#nuevaE').addEventListener('click',()=>{if(cuadR)return volverCuad();irPaso('pick')});
+$('#nueva').addEventListener('click',()=>{ultima=null;cuadR=null;irPaso('pick')});
 $('#dlImg').addEventListener('click',()=>enviarRecibo(ultima));
 
 /* ---------- comprobante en imagen ---------- */
@@ -982,7 +987,7 @@ function renderRep(){
   $('#lista').innerHTML=vis.length?vis.map(v=>{const c=v.cliente||{},nf=facT(v)<=0,done=v.estado==='facturado'||nf,an=v.anulacion&&v.anulacion.pedida;
     return `<div class="tk${an?' anu':done?' done':''}"><button class="tkh" data-open="${esc(v.id)}" aria-expanded="${abierto===v.id}">
       <span class="tag${nf?' nc':v.tipo==='CCF'?' ccf':''}">${nf?'NC':v.tipo==='CCF'?'CCF':'CF'}</span>
-      <span class="c">${esc(c.nombre||'Consumidor final')}<small><b class="ptx">${puntoDe(v)}</b> · ${esc(v.hora||'')} · ${esc(v.pago||'')}${esAdmin?' · '+esc(v.vendedorNombre||''):''} · ${an?'Anulación pedida':nf?'No se factura':done?'Facturada':'Pendiente'}</small></span>
+      <span class="c">${esc(c.nombre||'Consumidor final')}<small><b class="ptx">${puntoDe(v)}</b> · ${esc(v.hora||'')}${esAdmin?' · '+esc(v.vendedorNombre||''):''} · ${an?'Anulación pedida':nf?'No se factura':done?'Facturada':'Pendiente'}</small><small style="white-space:normal">${pagoDet(v)}</small></span>
       <span class="t">${fm(v.total)}</span></button>${abierto===v.id?detalle(v):''}</div>`}).join('')
     :`<p class="empty">${a.length?'No hay ventas con ese filtro.':'No hay ventas el '+fTxt(repFecha)+'.'}</p>`;
 }
@@ -1106,6 +1111,30 @@ function textoVenta(v){
   if(ccf){L.push('Sumas: '+(grav(facT(v))+ncT(v)).toFixed(2));L.push('IVA 13%: '+ivaDe(facT(v)).toFixed(2))}
   L.push('Total: '+t.toFixed(2));L.push('Pago: '+(v.pago||''));return L.join('\n');
 }
+function editarVenta(v){const{id,...rest}=v;editId=v.id;editBase=rest;
+    cart=(v.items||[]).map(i=>({...(i.pid?{pid:i.pid}:{}),...(i.u?{u:+i.u}:{}),...(i.k?{k:i.k}:{}),d:i.d,q:+i.q,p:+i.p,...(i.c!=null?{c:+i.c}:{}),...(i.paso?{paso:true,...(i.foto?{foto:i.foto}:{}),...(i.nc?{nc:true}:{})}:{})}));
+    venta={emp:false,empId:'',punto:puntoDe(v),tipo:v.tipo||'CF',fecha:v.fecha,cliente:{nombre:(v.cliente||{}).nombre||'',doc:(v.cliente||{}).doc||'',nrc:(v.cliente||{}).nrc||''},nota:v.nota||'',pago:v.pago||'',recibido:v.recibido!=null?String(v.recibido):'',cred:{tel:(v.cred||{}).tel||'',vence:(v.cred||{}).vence||'',ini:'',ip:'Efectivo'},env:{on:false,q:{}}};
+    credEdit=undefined;db.collection('creditos').doc(v.id).get().then(d=>credEdit=d.exists?d.data():null).catch(()=>credEdit=null);
+    location.hash='vender';irPaso('res')}
+// Cómo se pagó el día de la venta: efectivo, transferencia, tarjeta y lo que quedó al crédito
+function pagoDet(v){const t=+v.total||0,c={Efectivo:'var(--ok)',Transferencia:'var(--sky)',Tarjeta:'var(--sky)','Crédito':'var(--warn)'},b=(k,m,x)=>`<b style="white-space:nowrap;color:${c[k]||'var(--ink)'}">${x||esc(k)} ${fm(m)}</b>`;
+  if(v.pago!=='Crédito')return b(v.pago||'Sin forma de pago',t);
+  const m={};(abm[String(v.fecha||'').slice(0,7)]||[]).filter(a=>a.cred===v.id&&!a.env&&a.fecha===v.fecha).forEach(a=>m[a.pago]=r2((m[a.pago]||0)+(+a.monto||0)));
+  const ab=r2(Object.values(m).reduce((s,x)=>s+x,0));return ab>0?Object.entries(m).map(([k,x])=>b(k,x)).join(' · ')+' · '+b('Crédito',r2(t-ab)):b('Crédito',t,'Todo al crédito')}
+// Venta abierta desde el cuadre: guarda el día para regresar y no dejar esa fecha puesta en las ventas siguientes
+let cuadR=null;
+function pintaCuadR(){const on=!!cuadR&&step!=='listo';$('#cuadB').classList.toggle('hide',!on);$('#volCuad').classList.toggle('hide',!cuadR);if(!cuadR)return;
+  $('#cuadBT').textContent=(editId?'Editando una venta del ':'Agregando una venta del ')+fTxt(cuadR);$('#volCuad').textContent='← Volver al cuadre del '+fTxt(cuadR)}
+function volverCuad(){const f=cuadR;cuadR=null;pintaCuadR();if(f)cdDia=f;location.hash='cortes'}
+$('#cuadX').addEventListener('click',()=>{cart=[];editId=null;editBase=null;venta=nuevaVenta();const f=cuadR;irPaso('pick');cuadR=f;volverCuad()});
+$('#volCuad').addEventListener('click',()=>{const f=cuadR;ultima=null;irPaso('pick');cuadR=f;volverCuad()});
+// Si cambia una venta que ya tiene corte, el corte se vuelve a calcular; lo entregado no cambia
+async function recalcCorte(id){
+  try{const r=db.collection('cortes').doc(id),d=await r.get();if(!d.exists)return;const o=(a,b)=>(a.ts||0)-(b.ts||0);
+    const [vs,gs,ab]=(await Promise.all(['ventas','gastos','abonos'].map(c=>db.collection(c).where('corte','==',id).get()))).map(q=>q.docs.map(x=>({...x.data(),id:x.id})).sort(o));
+    const c=conGastos(resumenCorte(vs.map(nv)),gs,ab),df=r2((+d.data().entregado||0)-c.esperado);
+    r.update({...c,diferencia:df}).catch(errW);toast('Corte actualizado: '+difTxt(df)[0])}catch(e){errW(e)}
+}
 function reponer(bt,items,signo,pt){(items||[]).forEach(i=>comps(i).forEach(c=>{if(prodById(c.pid))bt.update(db.collection('productos').doc(c.pid),{[campoDe(c.pid,pt)]:inc(signo*c.q)})}))}
 $('#rFecha').addEventListener('input',e=>{repFecha=e.target.value||hoy();abierto=null;ensureMes(repFecha.slice(0,7));renderRep()});
 $('#repSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;irSeg(b.dataset.v)});
@@ -1127,13 +1156,9 @@ $('#lista').addEventListener('click',async e=>{
     db.collection('ventas').doc(v.id).update({anulacion:{pedida:true,motivo:inp?inp.value.trim():'',ts:Date.now()}}).catch(errW);toast('Solicitud enviada al administrador');return}
   if(!esAdmin)return;
   if(act==='rechazar'){db.collection('ventas').doc(v.id).update({anulacion:firebase.firestore.FieldValue.delete()}).catch(errW);toast('Solicitud rechazada');return}
-  if(act==='editar'){const{id,...rest}=v;editId=v.id;editBase=rest;
-    cart=(v.items||[]).map(i=>({...(i.pid?{pid:i.pid}:{}),...(i.u?{u:+i.u}:{}),...(i.k?{k:i.k}:{}),d:i.d,q:+i.q,p:+i.p,...(i.c!=null?{c:+i.c}:{}),...(i.paso?{paso:true,...(i.foto?{foto:i.foto}:{}),...(i.nc?{nc:true}:{})}:{})}));
-    venta={emp:false,empId:'',punto:puntoDe(v),tipo:v.tipo||'CF',fecha:v.fecha,cliente:{nombre:(v.cliente||{}).nombre||'',doc:(v.cliente||{}).doc||'',nrc:(v.cliente||{}).nrc||''},nota:v.nota||'',pago:v.pago||'',recibido:v.recibido!=null?String(v.recibido):'',cred:{tel:(v.cred||{}).tel||'',vence:(v.cred||{}).vence||'',ini:'',ip:'Efectivo'},env:{on:false,q:{}}};
-    credEdit=undefined;db.collection('creditos').doc(v.id).get().then(d=>credEdit=d.exists?d.data():null).catch(()=>credEdit=null);
-    location.hash='vender';irPaso('res');return}
+  if(act==='editar'){cuadR=null;return editarVenta(v)}
   if(act==='borrar'){if(confirmDel!==v.id){confirmDel=v.id;renderRep();return}confirmDel=null;
-    const quitar=cr=>{const bt=db.batch();bt.delete(db.collection('ventas').doc(v.id));if(cr)bt.delete(db.collection('creditos').doc(v.id));if(v.env)bt.delete(db.collection('envases').doc(v.id));reponer(bt,v.items,1,puntoDe(v));bt.commit().catch(errW);abierto=null;toast('Venta eliminada; el inventario se repuso')};
+    const quitar=cr=>{const bt=db.batch();bt.delete(db.collection('ventas').doc(v.id));if(cr)bt.delete(db.collection('creditos').doc(v.id));if(v.env)bt.delete(db.collection('envases').doc(v.id));reponer(bt,v.items,1,puntoDe(v));bt.commit().catch(errW);abierto=null;toast('Venta eliminada; el inventario se repuso');if(v.corte&&v.corte!=='-')recalcCorte(v.corte)};
     if(v.pago!=='Crédito')return quitar(false);
     db.collection('creditos').doc(v.id).get().then(d=>{if(d.exists&&+d.data().abonado>0)return toast('Esta venta ya tiene abonos. Bórralos primero en Por cobrar.',1);quitar(d.exists)}).catch(errW);return}
   if(act==='estado'){const inp=document.querySelector(`[data-cod="${CSS.escape(v.id)}"]`),codigo=inp?inp.value.trim():'',done=v.estado==='facturado';
@@ -1746,20 +1771,20 @@ $('#cmPrev').addEventListener('click',()=>{cMes=mesMas(cMes,-1);ensureMes(cMes);
 $('#cmNext').addEventListener('click',()=>{if(cMes<hoy().slice(0,7)){cMes=mesMas(cMes,1);ensureMes(cMes);renderCortes()}});
 
 /* ---------- cuadre por día ---------- */
-let cdDia=hoy(),cdPto='Depósito',cdVer=false;
+let cdDia=hoy(),cdPto='Depósito',cdVer=false,cdAb=null;
 const diasPend=pt=>{const m={};ventasPend.filter(v=>puntoDe(v)===pt).forEach(v=>m[v.fecha]=(m[v.fecha]||0)+(+v.total||0));
   [...abonosPend,...gastosPend.filter(g=>g.estado!=='rechazado')].filter(x=>puntoDe(x)===pt).forEach(x=>{if(m[x.fecha]==null)m[x.fecha]=0});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0]))};
 // Todo lo de un día en un punto, tenga corte o no. Los gastos del administrador no llevan 'corte': no salen del efectivo del vendedor
 function delCuadre(f,pt){const ok=x=>x.fecha===f&&puntoDe(x)===pt,m=f.slice(0,7),o=(a,b)=>(a.ts||0)-(b.ts||0);
   return {vs:(vm[m]||[]).filter(ok).sort(o),gs:(gm[m]||[]).filter(g=>ok(g)&&g.corte!=null&&g.estado!=='rechazado').sort(o),ab:(abm[m]||[]).filter(ok).sort(o)}}
 const cuadCalc=d=>conGastos(resumenCorte(d.vs),d.gs,d.ab);
-function irDia(f){if(!f||f>hoy())f=hoy();cdDia=f;cdVer=false;ensureMes(f.slice(0,7));renderCuad()}
+function irDia(f){if(!f||f>hoy())f=hoy();cdDia=f;cdVer=false;cdAb=null;ensureMes(f.slice(0,7));renderCuad()}
 function renderCuad(){
   if(!esAdmin||!uid)return;const i=$('#cdDia');i.max=hoy();if(i.value!==cdDia)i.value=cdDia;$('#cdNext').disabled=cdDia>=hoy();
   if(!vm[cdDia.slice(0,7)]){$('#cdPto').innerHTML='';$('#cdB').innerHTML='<p class="empty">Cargando…</p>';return}
   $('#cdPto').innerHTML=['Depósito','Local'].map(p=>`<button data-cp="${p}"${p===cdPto?' class="on"':''}>${p}<br><small>${fm(delCuadre(cdDia,p).vs.reduce((s,v)=>s+(+v.total||0),0))}</small></button>`).join('');
   const d=delCuadre(cdDia,cdPto);
-  if(!d.vs.length&&!d.gs.length&&!d.ab.length){$('#cdB').innerHTML=`<p class="empty">No hay ventas en ${cdPto} el ${fTxt(cdDia)}.</p>`;return}
+  if(!d.vs.length&&!d.gs.length&&!d.ab.length){$('#cdB').innerHTML=`<p class="empty">No hay ventas en ${cdPto} el ${fTxt(cdDia)}.</p><button id="cdMas" style="width:100%;border-style:dashed">+ Agregar venta que faltó este día</button>`;return}
   const c=cuadCalc(d),pg=k=>c.pagos[k]||0,otros=Object.keys(c.pagos).filter(k=>!['Efectivo','Transferencia','Crédito'].includes(k)),sin=x=>x.corte==='';
   const P={vs:d.vs.filter(sin),gs:d.gs.filter(sin),ab:d.ab.filter(sin)},hayP=P.vs.length+P.gs.length+P.ab.length>0,parte=hayP&&[...d.vs,...d.gs,...d.ab].some(x=>!sin(x)),cp=cuadCalc(P);
   const ids=[...new Set([...d.vs,...d.gs,...d.ab].map(x=>x.corte).filter(Boolean))],rv=d.gs.filter(g=>g.estado==='revisar'),cnc=r2(d.ab.filter(a=>a.pago!=='Efectivo').reduce((s,a)=>s+(+a.monto||0),0));
@@ -1773,15 +1798,21 @@ function renderCuad(){
     ${ids.map(id=>{const k=todos(cm).find(x=>x.id===id);if(!k)return '<p class="kv">Ya tiene corte.</p>';const df=difTxt(k.diferencia||0),mas=!k.dia&&(k.ventas||[]).some(v=>v.f!==cdDia);
       return `<p class="kv">✓ En el corte ${esc(k.numero)} hecho el <b>${fTxt(k.fecha)}</b>${mas?' (junto con otros días)':''}: <b style="color:${df[1]}">${df[0]}</b></p>`}).join('')}
     ${parte?`<p class="alerta">Una parte ya tiene corte. Falta cortar ${fm(cp.total)} en ventas y recibir <b>${fm(cp.esperado)}</b> en efectivo.</p>`:''}
-    <div class="acts">${hayP?`<button class="pri" id="cdCorte">Hacer corte del ${fTxt(cdDia)}</button>`:''}${d.vs.length?`<button id="cdVer" style="flex:1">${cdVer?'Ocultar ventas':'Ver ventas del día'}</button>`:''}</div>
-    ${cdVer?`<table><tbody>${d.vs.map(v=>`<tr><td>${esc((v.cliente||{}).nombre||'Consumidor final')}<small style="display:block;color:var(--mut)">${esc(v.hora||'')} · ${esc(v.vendedorNombre||'')} · <b style="color:${v.pago==='Efectivo'?'var(--ok)':v.pago==='Crédito'?'var(--warn)':'var(--sky)'}">${esc(v.pago||'—')}</b></small></td><td class="n">${fm(v.total)}</td></tr>`).join('')}</tbody></table>`:''}`;
+    <div class="acts">${hayP?`<button class="pri" id="cdCorte">Hacer corte del ${fTxt(cdDia)}</button>`:''}${d.vs.length?`<button id="cdVer" style="flex:1">${cdVer?'Ocultar ventas':'Ver y editar ventas'}</button>`:''}</div>
+    <button id="cdMas" style="width:100%;margin-top:8px;border-style:dashed">+ Agregar venta que faltó este día</button>
+    ${cdVer?`<p class="note" style="margin-top:12px">Toca una venta para ver sus productos o editarla.</p>`+d.vs.map(v=>{const ab=cdAb===v.id;return `<div class="tk${v.corte===''?'':' done'}" style="background:var(--card2)"><button class="tkh" data-cv="${esc(v.id)}" aria-expanded="${ab}" style="grid-template-columns:minmax(0,1fr) auto"><span class="c">${esc((v.cliente||{}).nombre||'Consumidor final')}<small style="display:block;color:var(--mut)">${esc(v.hora||'')} · ${esc(v.vendedorNombre||'')}</small><small style="display:block;white-space:normal">${pagoDet(v)}</small></span><span class="t">${fm(v.total)}</span></button>
+      ${ab?`<div class="tkb"><table><tbody>${(v.items||[]).map(i=>`<tr><td class="n">${esc(i.q)}</td><td>${esc(i.d)}<small style="display:block;color:var(--mut)">${fm(i.p)} c/u</small></td><td class="n">${fm(i.q*i.p)}</td></tr>`).join('')}</tbody></table>${v.nota?`<p class="kv">Nota: <b>${esc(v.nota)}</b></p>`:''}${v.estado==='facturado'?'<p class="alerta">Ya la marcaste como facturada en Hacienda. Si cambias el monto, revisa también esa factura.</p>':''}${v.corte?'<p class="note">Ya tiene corte: al editarla, el corte se vuelve a calcular solo.</p>':''}<button class="pri" data-ced="${esc(v.id)}" style="width:100%">Editar venta</button></div>`:''}</div>`}).join(''):''}`;
 }
 $('#cdDia').addEventListener('change',e=>irDia(e.target.value));
 $('#cdPrev').addEventListener('click',()=>irDia(masDias(cdDia,-1)));
 $('#cdNext').addEventListener('click',()=>irDia(masDias(cdDia,1)));
 $('#cdPto').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b){cdPto=b.dataset.cp;renderCuad()}});
 $('#cdB').addEventListener('click',e=>{
-  if(e.target.closest('#cdVer')){cdVer=!cdVer;renderCuad();return}
+  if(e.target.closest('#cdVer')){cdVer=!cdVer;cdAb=null;renderCuad();return}
+  const o=e.target.closest('[data-cv]');if(o){cdAb=cdAb===o.dataset.cv?null:o.dataset.cv;renderCuad();return}
+  const ed=e.target.closest('[data-ced]');if(ed){const v=(vm[cdDia.slice(0,7)]||[]).find(x=>x.id===ed.dataset.ced);if(!v)return;cuadR=cdDia;editarVenta(v);return}
+  if(e.target.closest('#cdMas')){if(cart.length&&!editId&&!confirm('Hay una venta a medias en Vender. ¿Quitarla y agregar la que faltó?'))return;
+    cart=[];editId=null;editBase=null;venta={...nuevaVenta(),punto:cdPto,fecha:cdDia};cuadR=cdDia;location.hash='vender';irPaso('pick');return}
   if(!e.target.closest('#cdCorte'))return;
   corA={pto:cdPto,dia:cdDia,ids:new Set(ventasPend.filter(v=>puntoDe(v)===cdPto&&v.fecha===cdDia).map(v=>v.id)),ef:'',nota:'',modo:'',quien:ultEnt(cdPto)};renderCortes();window.scrollTo(0,0)});
 
