@@ -117,6 +117,7 @@ nav a.on{color:#06223b;background:var(--sky);font-weight:700}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ok);color:#062a1b;font-weight:600;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;text-align:center;z-index:9}
 #toast.on{opacity:1}#toast.err{background:var(--pink);color:#1a0610}
 .hide{display:none!important}
+.cdE{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#123f3a;border:2px solid var(--ok);border-radius:12px;padding:12px;margin:10px 0}.cdE span{font-weight:600;line-height:1.25}.cdE b{flex:none;font-size:28px;color:var(--ok);white-space:nowrap}#cdPto small{font-weight:400}
 .fotoB{display:flex;align-items:center;justify-content:center;gap:10px;min-height:96px;border:2px dashed var(--line);border-radius:12px;color:var(--sky);font-weight:700;cursor:pointer;overflow:hidden;text-align:center;padding:6px}.fotoB img{max-height:180px;max-width:100%;border-radius:8px}
 .gi{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .gi .th{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#0b2a47;border:0;padding:0;min-height:0}
@@ -364,6 +365,12 @@ nav a{font-size:14px}
   <!-- CORTES -->
   <section id="t-cor" class="hide">
     <div class="seg s3 adm" id="corSeg"><button data-v="dia">Por día</button><button data-v="sem">Por semana</button><button data-v="mes">Por mes</button><button data-v="cor" class="on">Cortes</button><button data-v="emp">Empleados</button><button data-v="cre">Por cobrar</button></div>
+    <div class="card adm" id="cuad">
+      <h2>Cuadre por día</h2>
+      <div class="mnav f"><button id="cdPrev" aria-label="Día anterior">‹</button><input id="cdDia" type="date" aria-label="Día a cuadrar" style="flex:1;text-align:center;font-weight:700"><button id="cdNext" aria-label="Día siguiente">›</button></div>
+      <div class="seg" id="cdPto"></div>
+      <div id="cdB"></div>
+    </div>
     <div class="card adm" id="corPend"></div>
     <div class="card hide" id="corForm"></div>
     <p class="note ven">Aquí ves los cortes donde facturaste o entregaste el dinero.</p>
@@ -502,7 +509,7 @@ nav a{font-size:14px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
-const VERSION='1.12';
+const VERSION='1.13';
 const firebaseConfig={apiKey:"AIzaSyCcUE_oJ9tvxVRBPHzMNSb8oGyh4UPbqWw",authDomain:"mis-ventas-1d992.firebaseapp.com",projectId:"mis-ventas-1d992",storageBucket:"mis-ventas-1d992.firebasestorage.app",messagingSenderId:"472035947697",appId:"1:472035947697:web:233bb9502130fee9d09e90"};
 
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -666,11 +673,11 @@ function ensureSem(s){
 function ensureMes(mes){
   if(!uid||subsMes[mes])return;
   subsMes[mes]=true;
-  if(esAdmin)unsubs.push(db.collection('ventas').where('mes','==',mes).onSnapshot(s=>{vm[mes]=s.docs.map(d=>nv({...d.data(),id:d.id}));renderRep();renderHoy();fijarCostos(vm[mes])},e=>errW(e)));
-  {let g=db.collection('gastos').where('mes','==',mes);if(!esAdmin)g=g.where('vendedor','==',uid);unsubs.push(g.onSnapshot(s=>{gm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderGastos();if(tabActual==='rep')renderRep()},e=>errW(e)))}
+  if(esAdmin)unsubs.push(db.collection('ventas').where('mes','==',mes).onSnapshot(s=>{vm[mes]=s.docs.map(d=>nv({...d.data(),id:d.id}));renderRep();renderHoy();renderCuad();fijarCostos(vm[mes])},e=>errW(e)));
+  {let g=db.collection('gastos').where('mes','==',mes);if(!esAdmin)g=g.where('vendedor','==',uid);unsubs.push(g.onSnapshot(s=>{gm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderGastos();renderCuad();if(tabActual==='rep')renderRep()},e=>errW(e)))}
   if(esAdmin)unsubs.push(db.collection('compras').where('mes','==',mes).onSnapshot(s=>{km[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCompras()},()=>{}));
   unsubs.push(db.collection('envmov').where('mes','==',mes).onSnapshot(s=>{emv[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCred()},()=>{}));
-  unsubs.push(db.collection('abonos').where('mes','==',mes).onSnapshot(s=>{abm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCred()},()=>{}));
+  unsubs.push(db.collection('abonos').where('mes','==',mes).onSnapshot(s=>{abm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderCred();renderCuad()},()=>{}));
   if(esAdmin)[['valescosto',vcm],['pagos',pgm],['averias',avm]].forEach(([c,m])=>unsubs.push(db.collection(c).where('mes','==',mes).onSnapshot(s=>{m[mes]=s.docs.map(d=>({...d.data(),id:d.id}));renderRep();if(m===avm)renderAver()},()=>{})));
   if(esAdmin)unsubs.push(db.collection('cortes').where('mes','==',mes).onSnapshot(s=>{cm[mes]=s.docs.map(d=>({...d.data(),id:d.id}));cm[mes].forEach(c=>{if(!c.ven&&c.vendedor)db.collection('cortes').doc(c.id).update({ven:[c.vendedor]}).catch(()=>{})});renderCortes()},()=>{}));
   else if(!subsMes.cor){subsMes.cor=true;unsubs.push(db.collection('cortes').where('ven','array-contains',uid).onSnapshot(s=>{for(const k in cm)delete cm[k];s.docs.forEach(d=>{const c={...d.data(),id:d.id};(cm[c.mes]||(cm[c.mes]=[])).push(c)});renderCortes()},()=>{}))}
@@ -1451,8 +1458,8 @@ $$('[data-x]').forEach(b=>b.addEventListener('click',async()=>{
   {const Gs=[['Fecha','Punto','Tipo','Descripción','Quién','Estado','Monto']];GG.forEach(g=>Gs.push([fTxt(g.fecha),puntoDe(g),g.tipo||'',g.desc||'',g.vendedorNombre||'',(ES[g.estado]||ES.revisar)[1],+g.monto||0]));Gs.push(['TOTAL APROBADO','','','','','',sumG(GA)]);XLSX.utils.book_append_sheet(wb,hoja(Gs,[11,12,24,30,18,13,12],[6]),'Gastos')}
   XLSX.utils.book_append_sheet(wb,hoja(K,[11,22,14,28,10,14,14,12],[5,6]),'Compras');
   XLSX.utils.book_append_sheet(wb,hoja(I,[11,30,13,11,14,15,11,12,14,20],[2,3,4,5,8,9]),'Inventario');
-  const Q=[['Fecha','Hora','Corte','Punto','Entregó','N° ventas','Total vendido','Efectivo de ventas','Cobros de créditos en efectivo','Gastos restados','Efectivo a entregar','Efectivo entregado','Diferencia','Nota']];todos(cm).filter(c=>enX(c.fecha)&&(!filVen||(c.ven||[]).includes(filVen))&&(!filPto||c.punto===filPto)).sort((x,y)=>(x.ts||0)-(y.ts||0)).forEach(c=>Q.push([fTxt(c.fecha),c.hora||'',c.numero,c.punto||'',c.entregaN||c.vendedorNombre||'',c.n,c.total,c.efectivo,c.cobrosEf||0,c.totalGastos,c.esperado,c.entregado,c.diferencia,c.nota||'']));
-  if(Q.length>1)XLSX.utils.book_append_sheet(wb,hoja(Q,[11,7,7,12,18,10,14,16,18,14,16,16,12,26],[6,7,8,9,10,11,12]),'Cortes');
+  const Q=[['Fecha','Hora','Corte','Punto','Entregó','N° ventas','Total vendido','Efectivo de ventas','Cobros de créditos en efectivo','Gastos restados','Efectivo a entregar','Efectivo entregado','Diferencia','Nota','Corte solo del día']];todos(cm).filter(c=>enX(c.fecha)&&(!filVen||(c.ven||[]).includes(filVen))&&(!filPto||c.punto===filPto)).sort((x,y)=>(x.ts||0)-(y.ts||0)).forEach(c=>Q.push([fTxt(c.fecha),c.hora||'',c.numero,c.punto||'',c.entregaN||c.vendedorNombre||'',c.n,c.total,c.efectivo,c.cobrosEf||0,c.totalGastos,c.esperado,c.entregado,c.diferencia,c.nota||'',c.dia?fTxt(c.dia):'']));
+  if(Q.length>1)XLSX.utils.book_append_sheet(wb,hoja(Q,[11,7,7,12,18,10,14,16,18,14,16,16,12,26,16],[6,7,8,9,10,11,12]),'Cortes');
   if(!filVen){const W=[['Fecha','Hora','Empleado','Productos','Facturó','Estado','Precio de empleado','Costo']],cst={};todos(vcm).forEach(x=>cst[x.id]=+x.c||0);
     const vis={};[...todos(vsem),...valesPend].forEach(v=>vis[v.id]=v);Object.values(vis).filter(v=>enX(v.fecha)).sort((x,y)=>(x.ts||0)-(y.ts||0)).forEach(v=>W.push([fTxt(v.fecha),v.hora||'',v.empN,valTxt(v),v.vendedorNombre||'',(ES[v.estado]||ES.revisar)[1],v.total,cst[v.id]||0]));
     if(W.length>1)XLSX.utils.book_append_sheet(wb,hoja(W,[11,7,20,36,18,12,16,10],[6,7]),'Productos a empleados');
@@ -1651,14 +1658,16 @@ function resumenCorte(vs){
     ventas:vs.map(v=>({f:v.fecha,h:v.hora||'',num:v.num||'',c:(v.cliente||{}).nombre||'',p:v.pago||'',pt:v.vendedorNombre||'',t:+v.total||0}))};
 }
 // Gastos del vendedor que aún no entran en un corte (los rechazados no se restan)
-const corGs=()=>corA?gastosPend.filter(g=>puntoDe(g)===corA.pto&&g.estado!=='rechazado').sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
-const corAbo=()=>corA?abonosPend.filter(a=>puntoDe(a)===corA.pto).sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
+// corA.dia: corte de un solo día; vacío = todo lo pendiente junto
+const enDiaC=x=>!corA.dia||x.fecha===corA.dia;
+const corGs=()=>corA?gastosPend.filter(g=>puntoDe(g)===corA.pto&&enDiaC(g)&&g.estado!=='rechazado').sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
+const corAbo=()=>corA?abonosPend.filter(a=>puntoDe(a)===corA.pto&&enDiaC(a)).sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
 function conGastos(c,gs,ab=corAbo()){const ok=gs.filter(g=>g.estado==='aprobado'),tg=sumG(ok),cef=r2(ab.filter(a=>a.pago==='Efectivo').reduce((s,a)=>s+a.monto,0)),q=r2(c.efectivo+cef-tg);
   return {...c,cobrosEf:cef,cobros:ab.map(a=>({c:a.cliente+(a.env?' (envases)':''),m:a.monto,p:a.pago,f:a.fecha,q:a.vendedorNombre||''})),totalGastos:tg,esperado:Math.max(0,q),reponer:Math.max(0,-q),gastos:ok.map(g=>({f:g.fecha,tipo:g.tipo||'',desc:g.desc||'',m:+g.monto||0,foto:g.foto||''}))}}
 const corCaja=c=>`<tr><td>Efectivo de las ventas</td><td class="n">${fm(c.efectivo)}</td></tr>${c.cobrosEf?`<tr class="cb"><td>Más cobros en efectivo (créditos y envases)</td><td class="n">+ ${fm(c.cobrosEf)}</td></tr>`:''}<tr class="cg"><td>Menos gastos con foto</td><td class="n">${c.totalGastos?'− ':''}${fm(c.totalGastos)}</td></tr><tr class="cg"><td><b>Efectivo a entregar</b></td><td class="n"><b>${fm(c.esperado)}</b></td></tr>${c.reponer?`<tr><td>Los gastos pasaron del efectivo: hay que reponerle</td><td class="n"><b>${fm(c.reponer)}</b></td></tr>`:''}`;
 const difTxt=d=>Math.abs(d)<0.005?['Cuadró','var(--ok)']:d<0?['Faltan '+fm(-d),'var(--pink)']:['Sobran '+fm(d),'var(--warn)'];
 const corNums=c=>`<div class="stats" style="margin:10px 0">${Object.entries(c.pagos||{}).map(([k,v])=>`<div class="st"><span>${esc(k)}</span><b>${fm(v)}</b></div>`).join('')}${Object.entries(c.vend||{}).map(([k,v])=>`<div class="st vd"><span>Facturó ${esc(k)}</span><b>${fm(v)}</b></div>`).join('')}</div>`;
-const corVal=()=>corA&&corA.pto==='Local'?valesPend.filter(v=>v.estado==='aprobado'):[];
+const corVal=()=>corA&&corA.pto==='Local'?valesPend.filter(v=>v.estado==='aprobado'&&enDiaC(v)):[];
 const corEmpH=l=>l&&l.length?`<div class="cemp"><h2 style="margin-top:14px">Productos a empleados</h2><table><tbody>${l.map(x=>`<tr><td>${esc(x.n)}<small style="display:block;color:var(--mut)">${esc(x.d)}</small></td><td class="n">${fm(x.t)}</td></tr>`).join('')}</tbody></table><p class="note">Se pagan con el bono o el pago semanal: no son venta y no restan efectivo.</p></div>`:'';
 const corCobH=l=>l&&l.length?`<div class="ccob"><h2 style="margin-top:14px">Cobros de créditos y envases</h2><table><tbody>${l.map(x=>`<tr><td>${esc(x.c)}<small style="display:block;color:var(--mut)">${fTxt(x.f)} · ${esc(x.p)} · Cobró ${esc(x.q)}</small></td><td class="n">${fm(x.m)}</td></tr>`).join('')}</tbody></table></div>`:'';
 const valTxt=v=>(v.items||[]).map(i=>i.q+' '+i.d).join(', ');
@@ -1667,13 +1676,13 @@ function renderCortes(){
   if(!uid||!me)return;
   $('#cmTxt').textContent=mesTxt(cMes);$('#cmNext').disabled=cMes>=hoy().slice(0,7);
   if(esAdmin){
-    const por={};ventasPend.forEach(v=>(por[puntoDe(v)]||(por[puntoDe(v)]=[])).push(v));abonosPend.forEach(a=>{if(!por[puntoDe(a)])por[puntoDe(a)]=[]});const cobP=id=>abonosPend.filter(a=>puntoDe(a)===id);
-    $('#corPend').innerHTML='<h2>Ventas sin corte</h2>'+(Object.keys(por).length?Object.entries(por).map(([id,a])=>`<div class="pl u"><span><b>${esc(id)}</b><small>${a.length} ${a.length===1?'venta':'ventas'} · ${fm(a.reduce((s,v)=>s+(+v.total||0),0))}</small>${a.length?`<small>Facturaron: ${esc([...new Set(a.map(v=>v.vendedorNombre||'—'))].join(', '))}</small>`:''}${cobP(id).length?`<small>Cobros de créditos y envases: ${fm(cobP(id).reduce((s,x)=>s+x.monto,0))}</small>`:''}</span><span class="acts"><button class="pri sm" data-chacer="${esc(id)}">Hacer corte</button></span></div>`).join(''):'<p class="empty">No hay ventas pendientes de corte.</p>');
-    renderCorForm();
+    const por={};ventasPend.forEach(v=>(por[puntoDe(v)]||(por[puntoDe(v)]=[])).push(v));[...abonosPend,...gastosPend.filter(g=>g.estado!=='rechazado')].forEach(a=>{if(!por[puntoDe(a)])por[puntoDe(a)]=[]});const cobP=id=>abonosPend.filter(a=>puntoDe(a)===id);
+    $('#corPend').innerHTML='<h2>Ventas sin corte</h2>'+(Object.keys(por).length?Object.entries(por).map(([id,a])=>`<div class="pl u"><span><b>${esc(id)}</b><small>${a.length} ${a.length===1?'venta':'ventas'} · ${fm(a.reduce((s,v)=>s+(+v.total||0),0))}</small>${a.length?`<small>Facturaron: ${esc([...new Set(a.map(v=>v.vendedorNombre||'—'))].join(', '))}</small>`:''}${cobP(id).length?`<small>Cobros de créditos y envases: ${fm(cobP(id).reduce((s,x)=>s+x.monto,0))}</small>`:''}</span>${diasPend(id).length?`<small>Días sin corte (toca uno para cuadrarlo):</small><span class="acts" style="margin-top:4px!important">${diasPend(id).map(([f,t])=>`<button class="sm" style="flex:0 1 auto" data-cdir="${esc(f)}" data-cdp="${esc(id)}">${fTxt(f).slice(0,5)} · ${fm(t)}</button>`).join('')}</span>`:''}<span class="acts"><button class="sm" data-chacer="${esc(id)}">Hacer un solo corte de todo</button></span></div>`).join(''):'<p class="empty">No hay ventas pendientes de corte.</p>');
+    renderCorForm();renderCuad();
   }else $('#corForm').classList.add('hide');
   const a=[...(cm[cMes]||[])].sort((x,y)=>(y.ts||0)-(x.ts||0));
   $('#corLista').innerHTML=a.length?a.map(c=>{const d=difTxt(c.diferencia||0),ab=corAb===c.id;
-    return `<div class="tk done"><button class="tkh" data-cab="${esc(c.id)}" aria-expanded="${ab}" style="grid-template-columns:minmax(0,1fr) auto"><span class="c">Corte ${esc(c.numero)}${c.punto?' · '+esc(c.punto):''} · ${fTxt(c.fecha)}<small>${esc(c.hora||'')} · Entregó ${esc(c.entregaN||c.vendedorNombre||'')} · ${esc(c.n)} ${c.n===1?'venta':'ventas'} · <b style="color:${d[1]}">${d[0]}</b></small></span><span class="t">${fm(c.total)}</span></button>
+    return `<div class="tk done"><button class="tkh" data-cab="${esc(c.id)}" aria-expanded="${ab}" style="grid-template-columns:minmax(0,1fr) auto"><span class="c">Corte ${esc(c.numero)}${c.punto?' · '+esc(c.punto):''} · ${fTxt(c.dia||c.fecha)}<small>${c.dia&&c.dia!==c.fecha?'Hecho el '+fTxt(c.fecha)+' ':''}${esc(c.hora||'')} · Entregó ${esc(c.entregaN||c.vendedorNombre||'')} · ${esc(c.n)} ${c.n===1?'venta':'ventas'} · <b style="color:${d[1]}">${d[0]}</b></small></span><span class="t">${fm(c.total)}</span></button>
     ${ab?`<div class="tkb">${corNums(c)}<table><tbody>${corCaja(c)}<tr><td>Efectivo entregado</td><td class="n">${fm(c.entregado)}</td></tr><tr><td><b>Diferencia</b></td><td class="n"><b style="color:${d[1]}">${d[0]}</b></td></tr></tbody></table>
       ${c.nota?`<p class="kv">Nota: <b>${esc(c.nota)}</b></p>`:''}${(c.gastos||[]).length?`<h2 style="margin-top:14px">Gastos restados</h2><table class="cgl"><tbody>${c.gastos.map(g=>`<tr><td>${esc(g.tipo)}<small style="display:block;color:var(--mut)">${fTxt(g.f)}${g.desc?' · '+esc(g.desc):''}</small></td><td><button class="sm" data-foto="${esc(g.foto)}">Ver foto</button></td><td class="n">${fm(g.m)}</td></tr>`).join('')}</tbody></table>`:''}
       ${corCobH(c.cobros)}${corEmpH(c.empleados)}<h2 style="margin-top:14px">Productos</h2>${corProds(c)}
@@ -1683,9 +1692,9 @@ function renderCortes(){
 }
 const corVs=()=>corA?ventasPend.filter(v=>corA.ids.has(v.id)).sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
 function renderCorForm(){
-  const vs=corVs(),abs=corAbo();if(corA&&!vs.length&&!abs.length)corA=null;$('#corForm').classList.toggle('hide',!corA);$('#corPend').classList.toggle('hide',!!corA);if(!corA)return;
-  const gs=corGs(),rv=gs.filter(g=>g.estado==='revisar').length,c=conGastos(resumenCorte(vs),gs),nu=ventasPend.filter(v=>puntoDe(v)===corA.pto&&!corA.ids.has(v.id)).length,foco=document.activeElement&&document.activeElement.id;if(corA.modo==='todo')corA.ef=c.esperado.toFixed(2);
-  $('#corForm').innerHTML=`<h2>Corte ${corA.pto==='Local'?'del Local':'del Depósito'}</h2><p class="note">${vs.length?'Desde el '+fTxt(vs[0].fecha)+' '+esc(vs[0].hora||'')+' · ':''}${c.n} ${c.n===1?'venta':'ventas'}</p>
+  const vs=corVs(),abs=corAbo();if(corA&&!vs.length&&!abs.length&&!corGs().length)corA=null;$('#corForm').classList.toggle('hide',!corA);$('#cuad').classList.toggle('hide',!!corA);$('#corPend').classList.toggle('hide',!!corA);if(!corA)return;
+  const gs=corGs(),rv=gs.filter(g=>g.estado==='revisar').length,c=conGastos(resumenCorte(vs),gs),nu=ventasPend.filter(v=>puntoDe(v)===corA.pto&&enDiaC(v)&&!corA.ids.has(v.id)).length,foco=document.activeElement&&document.activeElement.id;if(corA.modo==='todo')corA.ef=c.esperado.toFixed(2);
+  $('#corForm').innerHTML=`<h2>Corte ${corA.pto==='Local'?'del Local':'del Depósito'}${corA.dia?' · '+fTxt(corA.dia):''}</h2><p class="note">${corA.dia?'Solo lo de este día · ':vs.length?'Desde el '+fTxt(vs[0].fecha)+' '+esc(vs[0].hora||'')+' · ':''}${c.n} ${c.n===1?'venta':'ventas'}</p>
     <div class="big" style="border:0;margin:0;padding:0"><span class="note">Total vendido</span><b>${fm(c.total)}</b></div>${corNums(c)}
     ${nu?`<p class="alerta">${nu===1?'Entró 1 venta nueva. Queda':'Entraron '+nu+' ventas nuevas. Quedan'} para el siguiente corte.</p>`:''}
     <div id="corGas">${gs.length?`<h2 style="margin-top:14px">Gastos pagados</h2>${gs.map(g=>{const e=ES[g.estado]||ES.revisar,id=esc(g.id);return `<div class="gi"><button class="th" data-foto="${esc(g.foto||'')}" aria-label="Ver foto">${g.thumb?`<img class="th" src="${esc(g.thumb)}" alt="">`:''}</button><div><b>${esc(g.tipo)}</b><small>${esc(g.vendedorNombre||'')} · ${fTxt(g.fecha)}${g.desc?' · '+esc(g.desc):''} · <span class="es ${e[0]}">${e[1]}</span></small></div><b class="m">${fm(g.monto)}</b>${g.estado==='revisar'?`<div class="ga"><button data-crec="${id}">Rechazar</button><button class="pri" data-capr="${id}">Aprobar</button></div>`:''}</div>`}).join('')}`:'<p class="note">No hay gastos registrados para este corte.</p>'}
@@ -1705,7 +1714,7 @@ const corEfe=()=>{const t=String(corA.ef).trim().replace(',','.');return t===''|
 function pintaDif(){const e=corEfe(),d=e==null?['—','var(--mut)']:difTxt(r2(e-conGastos(resumenCorte(corVs()),corGs()).esperado));$('#corDif').textContent=d[0];$('#corDif').style.color=d[1]}
 // Propone a quien entregó el último corte de ese punto
 const ultEnt=pt=>{const c=todos(cm).filter(c=>c.punto===pt&&c.entrega).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];return c&&usuarios.some(u=>u.id===c.entrega&&u.activo)?c.entrega:''};
-$('#corPend').addEventListener('click',e=>{const b=e.target.closest('[data-chacer]');if(!b)return;corA={pto:b.dataset.chacer,ids:new Set(ventasPend.filter(v=>puntoDe(v)===b.dataset.chacer).map(v=>v.id)),ef:'',nota:'',modo:'',quien:ultEnt(b.dataset.chacer)};renderCortes();window.scrollTo(0,0)});
+$('#corPend').addEventListener('click',e=>{const k=e.target.closest('[data-cdir]');if(k){cdPto=k.dataset.cdp;irDia(k.dataset.cdir);window.scrollTo(0,0);return}const b=e.target.closest('[data-chacer]');if(!b)return;corA={pto:b.dataset.chacer,dia:'',ids:new Set(ventasPend.filter(v=>puntoDe(v)===b.dataset.chacer).map(v=>v.id)),ef:'',nota:'',modo:'',quien:ultEnt(b.dataset.chacer)};renderCortes();window.scrollTo(0,0)});
 $('#corForm').addEventListener('input',e=>{if(!corA)return;if(e.target.id==='corEf'){corA.ef=e.target.value;pintaDif()}if(e.target.id==='corNota')corA.nota=e.target.value;if(e.target.id==='corQ')corA.quien=e.target.value});
 $('#corForm').addEventListener('click',e=>{
   const ga=e.target.closest('[data-capr]'),gr=e.target.closest('[data-crec]');
@@ -1718,7 +1727,7 @@ $('#corForm').addEventListener('click',e=>{
   const qu=usuarios.find(u=>u.id===corA.quien);if(!qu)return toast('Elige quién entrega el dinero.',1);
   if(ent==null)return toast('Elige Completo o escribe otro monto.',1);
   const abs=corAbo(),c=conGastos(resumenCorte(vs),gs,abs),fecha=hoy(),mes=fecha.slice(0,7),pto=corA.pto,vals=corVal(),ref=db.collection('cortes').doc();
-  const doc={...c,fecha,mes,hora:hhmm(),ts:Date.now(),numero:(cm[mes]||[]).filter(x=>x.punto===pto&&x.fecha===fecha).reduce((m,x)=>Math.max(m,+x.numero||0),0)+1,punto:pto,ven:[...new Set([qu.id,...vs.map(v=>v.vendedor),...abs.map(a=>a.vendedor)])],entrega:qu.id,entregaN:qu.nombre||'',empleados:vals.map(v=>({n:v.empN,d:valTxt(v),t:v.total})),totalEmp:r2(vals.reduce((s,v)=>s+v.total,0)),entregado:ent,diferencia:r2(ent-c.esperado),nota:corA.nota.trim(),usuario:me.nombre||''};
+  const doc={...c,fecha,mes,hora:hhmm(),ts:Date.now(),dia:corA.dia||'',numero:(cm[mes]||[]).filter(x=>x.punto===pto&&x.fecha===fecha).reduce((m,x)=>Math.max(m,+x.numero||0),0)+1,punto:pto,ven:[...new Set([qu.id,...vs.map(v=>v.vendedor),...abs.map(a=>a.vendedor)])],entrega:qu.id,entregaN:qu.nombre||'',empleados:vals.map(v=>({n:v.empN,d:valTxt(v),t:v.total})),totalEmp:r2(vals.reduce((s,v)=>s+v.total,0)),entregado:ent,diferencia:r2(ent-c.esperado),nota:corA.nota.trim(),usuario:me.nombre||''};
   corA=null;const mv=[...vs.map(v=>['ventas',v.id]),...gs.map(g=>['gastos',g.id]),...vals.map(v=>['vales',v.id]),...abs.map(a=>['abonos',a.id])];
   for(let k=0;k<mv.length;k+=400){const bt=db.batch();if(!k)bt.set(ref,doc);mv.slice(k,k+400).forEach(([co,id])=>bt.update(db.collection(co).doc(id),{corte:ref.id}));bt.commit().catch(errW)}
   cMes=mes;corAb=ref.id;renderCortes();toast('Corte guardado. Los vendedores ya lo pueden ver.');
@@ -1735,6 +1744,46 @@ $('#corSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');i
 $('#empSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)irSeg(b.dataset.v)});
 $('#cmPrev').addEventListener('click',()=>{cMes=mesMas(cMes,-1);ensureMes(cMes);renderCortes()});
 $('#cmNext').addEventListener('click',()=>{if(cMes<hoy().slice(0,7)){cMes=mesMas(cMes,1);ensureMes(cMes);renderCortes()}});
+
+/* ---------- cuadre por día ---------- */
+let cdDia=hoy(),cdPto='Depósito',cdVer=false;
+const diasPend=pt=>{const m={};ventasPend.filter(v=>puntoDe(v)===pt).forEach(v=>m[v.fecha]=(m[v.fecha]||0)+(+v.total||0));
+  [...abonosPend,...gastosPend.filter(g=>g.estado!=='rechazado')].filter(x=>puntoDe(x)===pt).forEach(x=>{if(m[x.fecha]==null)m[x.fecha]=0});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0]))};
+// Todo lo de un día en un punto, tenga corte o no. Los gastos del administrador no llevan 'corte': no salen del efectivo del vendedor
+function delCuadre(f,pt){const ok=x=>x.fecha===f&&puntoDe(x)===pt,m=f.slice(0,7),o=(a,b)=>(a.ts||0)-(b.ts||0);
+  return {vs:(vm[m]||[]).filter(ok).sort(o),gs:(gm[m]||[]).filter(g=>ok(g)&&g.corte!=null&&g.estado!=='rechazado').sort(o),ab:(abm[m]||[]).filter(ok).sort(o)}}
+const cuadCalc=d=>conGastos(resumenCorte(d.vs),d.gs,d.ab);
+function irDia(f){if(!f||f>hoy())f=hoy();cdDia=f;cdVer=false;ensureMes(f.slice(0,7));renderCuad()}
+function renderCuad(){
+  if(!esAdmin||!uid)return;const i=$('#cdDia');i.max=hoy();if(i.value!==cdDia)i.value=cdDia;$('#cdNext').disabled=cdDia>=hoy();
+  if(!vm[cdDia.slice(0,7)]){$('#cdPto').innerHTML='';$('#cdB').innerHTML='<p class="empty">Cargando…</p>';return}
+  $('#cdPto').innerHTML=['Depósito','Local'].map(p=>`<button data-cp="${p}"${p===cdPto?' class="on"':''}>${p}<br><small>${fm(delCuadre(cdDia,p).vs.reduce((s,v)=>s+(+v.total||0),0))}</small></button>`).join('');
+  const d=delCuadre(cdDia,cdPto);
+  if(!d.vs.length&&!d.gs.length&&!d.ab.length){$('#cdB').innerHTML=`<p class="empty">No hay ventas en ${cdPto} el ${fTxt(cdDia)}.</p>`;return}
+  const c=cuadCalc(d),pg=k=>c.pagos[k]||0,otros=Object.keys(c.pagos).filter(k=>!['Efectivo','Transferencia','Crédito'].includes(k)),sin=x=>x.corte==='';
+  const P={vs:d.vs.filter(sin),gs:d.gs.filter(sin),ab:d.ab.filter(sin)},hayP=P.vs.length+P.gs.length+P.ab.length>0,parte=hayP&&[...d.vs,...d.gs,...d.ab].some(x=>!sin(x)),cp=cuadCalc(P);
+  const ids=[...new Set([...d.vs,...d.gs,...d.ab].map(x=>x.corte).filter(Boolean))],rv=d.gs.filter(g=>g.estado==='revisar'),cnc=r2(d.ab.filter(a=>a.pago!=='Efectivo').reduce((s,a)=>s+(+a.monto||0),0));
+  const st=(k,v)=>`<div class="st"><span>${esc(k)}</span><b>${fm(v)}</b></div>`;
+  $('#cdB').innerHTML=`<div class="big" style="border:0;margin:0;padding:0"><span class="note">Venta del día<br>${c.n} ${c.n===1?'venta':'ventas'}</span><b>${fm(c.total)}</b></div>
+    <div class="cdE"><span>${c.reponer?'Los gastos pasaron del efectivo: hay que reponer':'Te tienen que entregar en efectivo'}</span><b>${fm(c.reponer||c.esperado)}</b></div>
+    <div class="stats" style="margin:10px 0">${st('Efectivo',pg('Efectivo'))}${st('Transferencia',pg('Transferencia'))}${st('Crédito',pg('Crédito'))}${otros.map(k=>st(k,pg(k))).join('')}</div>
+    <table><tbody><tr><td>Efectivo de las ventas</td><td class="n">${fm(c.efectivo)}</td></tr>${c.cobrosEf?`<tr><td>Más cobros en efectivo (créditos y envases)</td><td class="n">+ ${fm(c.cobrosEf)}</td></tr>`:''}<tr><td>Menos gastos con foto</td><td class="n">${c.totalGastos?'− ':''}${fm(c.totalGastos)}</td></tr></tbody></table>
+    ${cnc?`<p class="note">También cobraron ${fm(cnc)} de créditos o envases por transferencia o tarjeta: no es efectivo.</p>`:''}
+    ${rv.length?`<p class="alerta">Hay ${rv.length} ${rv.length===1?'gasto':'gastos'} por revisar (${fm(sumG(rv))}). Todavía no se ${rv.length===1?'resta':'restan'}; apruébalos al hacer el corte.</p>`:''}
+    ${ids.map(id=>{const k=todos(cm).find(x=>x.id===id);if(!k)return '<p class="kv">Ya tiene corte.</p>';const df=difTxt(k.diferencia||0),mas=!k.dia&&(k.ventas||[]).some(v=>v.f!==cdDia);
+      return `<p class="kv">✓ En el corte ${esc(k.numero)} hecho el <b>${fTxt(k.fecha)}</b>${mas?' (junto con otros días)':''}: <b style="color:${df[1]}">${df[0]}</b></p>`}).join('')}
+    ${parte?`<p class="alerta">Una parte ya tiene corte. Falta cortar ${fm(cp.total)} en ventas y recibir <b>${fm(cp.esperado)}</b> en efectivo.</p>`:''}
+    <div class="acts">${hayP?`<button class="pri" id="cdCorte">Hacer corte del ${fTxt(cdDia)}</button>`:''}${d.vs.length?`<button id="cdVer" style="flex:1">${cdVer?'Ocultar ventas':'Ver ventas del día'}</button>`:''}</div>
+    ${cdVer?`<table><tbody>${d.vs.map(v=>`<tr><td>${esc((v.cliente||{}).nombre||'Consumidor final')}<small style="display:block;color:var(--mut)">${esc(v.hora||'')} · ${esc(v.vendedorNombre||'')} · <b style="color:${v.pago==='Efectivo'?'var(--ok)':v.pago==='Crédito'?'var(--warn)':'var(--sky)'}">${esc(v.pago||'—')}</b></small></td><td class="n">${fm(v.total)}</td></tr>`).join('')}</tbody></table>`:''}`;
+}
+$('#cdDia').addEventListener('change',e=>irDia(e.target.value));
+$('#cdPrev').addEventListener('click',()=>irDia(masDias(cdDia,-1)));
+$('#cdNext').addEventListener('click',()=>irDia(masDias(cdDia,1)));
+$('#cdPto').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b){cdPto=b.dataset.cp;renderCuad()}});
+$('#cdB').addEventListener('click',e=>{
+  if(e.target.closest('#cdVer')){cdVer=!cdVer;renderCuad();return}
+  if(!e.target.closest('#cdCorte'))return;
+  corA={pto:cdPto,dia:cdDia,ids:new Set(ventasPend.filter(v=>puntoDe(v)===cdPto&&v.fecha===cdDia).map(v=>v.id)),ef:'',nota:'',modo:'',quien:ultEnt(cdPto)};renderCortes();window.scrollTo(0,0)});
 
 /* ---------- pestañas ---------- */
 /* ---------- gastos ---------- */
