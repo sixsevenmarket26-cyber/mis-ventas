@@ -118,7 +118,7 @@ nav a.on{color:#06223b;background:var(--sky);font-weight:700}
 #toast.on{opacity:1}#toast.err{background:var(--pink);color:#1a0610}
 .hide{display:none!important}
 .cdE{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#123f3a;border:2px solid var(--ok);border-radius:12px;padding:12px;margin:10px 0}.cdE span{font-weight:600;line-height:1.25}.cdE b{flex:none;font-size:28px;color:var(--ok);white-space:nowrap}#cdPto small{font-weight:400}
-.fotoB{display:flex;align-items:center;justify-content:center;gap:10px;min-height:96px;border:2px dashed var(--line);border-radius:12px;color:var(--sky);font-weight:700;cursor:pointer;overflow:hidden;text-align:center;padding:6px}.fotoB img{max-height:180px;max-width:100%;border-radius:8px}
+.fotoB{display:flex;align-items:center;justify-content:center;gap:10px;min-height:96px;border:2px dashed var(--line);border-radius:12px;color:var(--sky);font-weight:700;cursor:pointer;overflow:hidden;text-align:center;padding:6px}.fotoB img{max-height:180px;max-width:100%;border-radius:8px}.fot2{display:flex;gap:10px}.fot2 .fotoB{flex:1;margin:0}.fotoB:not(.hide)+.fot2{margin-top:10px}.fotoB:not(.hide)+.fot2 .fotoB{min-height:52px}
 .gi{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .gi .th{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#0b2a47;border:0;padding:0;min-height:0}
 .gi b.m{font-size:17px;white-space:nowrap}.gi small{display:block;color:var(--mut);font-size:13px}
@@ -417,11 +417,12 @@ nav a{font-size:14px}
     <div class="card">
       <h2>Nuevo gasto</h2>
       <div id="gPto"><label>¿De qué punto sale el dinero?</label><div class="seg"><button data-gpt="Local">Local</button><button data-gpt="Depósito">Depósito</button></div></div>
+      <div class="adm" id="gOri"><label>¿Con qué dinero se pagó?</label><div class="seg"><button data-gor="caja">Efectivo de las ventas</button><button data-gor="otro">Otro dinero</button></div></div>
       <div class="row f"><div><label for="gTipo">Tipo de gasto</label><select id="gTipo"><option>Gasolina</option><option>Comida / viáticos</option><option>Mantenimiento del vehículo</option><option>Otros</option></select></div>
         <div><label for="gMon">Monto pagado</label><input id="gMon" inputmode="decimal" autocomplete="off" placeholder="0.00"></div></div>
       <div class="f"><label for="gDes" id="gDesL">Descripción (opcional)</label><input id="gDes" autocomplete="off" placeholder="Ej.: gasolina del pick-up"></div>
       <div class="f adm"><label for="gFec">Fecha</label><input id="gFec" type="date"></div>
-      <div class="f"><label for="gFoto">Foto del tiquete o de lo que se compró <b>(obligatoria)</b></label><label class="fotoB" for="gFoto" id="gPrev">Tomar foto</label><input id="gFoto" type="file" accept="image/*" capture="environment" class="hide"></div>
+      <div class="f"><label id="gFotoL">Foto del tiquete o de lo que se compró <b>(obligatoria)</b></label><div class="fotoB hide" id="gPrev"></div><div class="fot2"><label class="fotoB" for="gFoto" id="gTomar">Tomar foto</label><label class="fotoB adm" for="gFotoC" id="gCargar">Cargar foto</label></div><input id="gFoto" type="file" accept="image/*" capture="environment" class="hide"><input id="gFotoC" type="file" accept="image/*" class="hide"></div>
       <div class="acts"><button class="pri" id="gSave">Guardar gasto</button></div>
       <p class="note" id="gNote">Sin foto el gasto no se puede guardar.</p>
     </div>
@@ -511,7 +512,7 @@ nav a{font-size:14px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
-const VERSION='1.14';
+const VERSION='1.15';
 const firebaseConfig={apiKey:"AIzaSyCcUE_oJ9tvxVRBPHzMNSb8oGyh4UPbqWw",authDomain:"mis-ventas-1d992.firebaseapp.com",projectId:"mis-ventas-1d992",storageBucket:"mis-ventas-1d992.firebasestorage.app",messagingSenderId:"472035947697",appId:"1:472035947697:web:233bb9502130fee9d09e90"};
 
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -1774,17 +1775,20 @@ $('#cmNext').addEventListener('click',()=>{if(cMes<hoy().slice(0,7)){cMes=mesMas
 let cdDia=hoy(),cdPto='Depósito',cdVer=false,cdAb=null;
 const diasPend=pt=>{const m={};ventasPend.filter(v=>puntoDe(v)===pt).forEach(v=>m[v.fecha]=(m[v.fecha]||0)+(+v.total||0));
   [...abonosPend,...gastosPend.filter(g=>g.estado!=='rechazado')].filter(x=>puntoDe(x)===pt).forEach(x=>{if(m[x.fecha]==null)m[x.fecha]=0});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0]))};
-// Todo lo de un día en un punto, tenga corte o no. Los gastos del administrador no llevan 'corte': no salen del efectivo del vendedor
+// Todo lo de un día en un punto, tenga corte o no. Los gastos pagados con otro dinero no llevan 'corte': no salen del efectivo de las ventas
 function delCuadre(f,pt){const ok=x=>x.fecha===f&&puntoDe(x)===pt,m=f.slice(0,7),o=(a,b)=>(a.ts||0)-(b.ts||0);
-  return {vs:(vm[m]||[]).filter(ok).sort(o),gs:(gm[m]||[]).filter(g=>ok(g)&&g.corte!=null&&g.estado!=='rechazado').sort(o),ab:(abm[m]||[]).filter(ok).sort(o)}}
+  return {vs:(vm[m]||[]).filter(ok).sort(o),gs:(gm[m]||[]).filter(g=>ok(g)&&g.corte!=null&&g.estado!=='rechazado').sort(o),fu:(gm[m]||[]).filter(g=>ok(g)&&g.corte==null&&g.estado==='aprobado').sort(o),ab:(abm[m]||[]).filter(ok).sort(o)}}
 const cuadCalc=d=>conGastos(resumenCorte(d.vs),d.gs,d.ab);
 function irDia(f){if(!f||f>hoy())f=hoy();cdDia=f;cdVer=false;cdAb=null;ensureMes(f.slice(0,7));renderCuad()}
+// Gastos del administrador en el cuadre: los que se restan y los que se pagaron con otro dinero
+function cuadGs(d){const f=(g,si)=>`<div class="gi"><button class="th" data-foto="${esc(g.foto||'')}" aria-label="Ver foto">${g.thumb?`<img class="th" src="${esc(g.thumb)}" alt="">`:''}</button><div><b>${esc(g.desc||g.tipo)}</b><small>${esc(g.vendedorNombre||'')} · ${si?'Se resta del efectivo':'No se resta: se pagó con otro dinero'}</small></div><b class="m">${fm(g.monto)}</b><div class="ga">${si?`<button class="sm" data-gno="${esc(g.id)}">No restar</button>`:`<button class="pri" data-gsi="${esc(g.id)}">Restar del corte</button>`}</div></div>`;
+  const a=d.gs.filter(g=>g.origen==='caja'&&g.corte==='').map(g=>f(g,1)).concat(d.fu.map(g=>f(g,0)));return a.length?`<div id="cdGs" style="margin-top:12px">${a.join('')}</div>`:''}
 function renderCuad(){
   if(!esAdmin||!uid)return;const i=$('#cdDia');i.max=hoy();if(i.value!==cdDia)i.value=cdDia;$('#cdNext').disabled=cdDia>=hoy();
   if(!vm[cdDia.slice(0,7)]){$('#cdPto').innerHTML='';$('#cdB').innerHTML='<p class="empty">Cargando…</p>';return}
   $('#cdPto').innerHTML=['Depósito','Local'].map(p=>`<button data-cp="${p}"${p===cdPto?' class="on"':''}>${p}<br><small>${fm(delCuadre(cdDia,p).vs.reduce((s,v)=>s+(+v.total||0),0))}</small></button>`).join('');
   const d=delCuadre(cdDia,cdPto);
-  if(!d.vs.length&&!d.gs.length&&!d.ab.length){$('#cdB').innerHTML=`<p class="empty">No hay ventas en ${cdPto} el ${fTxt(cdDia)}.</p><button id="cdMas" style="width:100%;border-style:dashed">+ Agregar venta que faltó este día</button>`;return}
+  if(!d.vs.length&&!d.gs.length&&!d.ab.length&&!d.fu.length){$('#cdB').innerHTML=`<p class="empty">No hay ventas en ${cdPto} el ${fTxt(cdDia)}.</p><button id="cdMas" style="width:100%;border-style:dashed">+ Agregar venta que faltó este día</button>`;return}
   const c=cuadCalc(d),pg=k=>c.pagos[k]||0,otros=Object.keys(c.pagos).filter(k=>!['Efectivo','Transferencia','Crédito'].includes(k)),sin=x=>x.corte==='';
   const P={vs:d.vs.filter(sin),gs:d.gs.filter(sin),ab:d.ab.filter(sin)},hayP=P.vs.length+P.gs.length+P.ab.length>0,parte=hayP&&[...d.vs,...d.gs,...d.ab].some(x=>!sin(x)),cp=cuadCalc(P);
   const ids=[...new Set([...d.vs,...d.gs,...d.ab].map(x=>x.corte).filter(Boolean))],rv=d.gs.filter(g=>g.estado==='revisar'),cnc=r2(d.ab.filter(a=>a.pago!=='Efectivo').reduce((s,a)=>s+(+a.monto||0),0));
@@ -1793,11 +1797,12 @@ function renderCuad(){
     <div class="cdE"><span>${c.reponer?'Los gastos pasaron del efectivo: hay que reponer':'Te tienen que entregar en efectivo'}</span><b>${fm(c.reponer||c.esperado)}</b></div>
     <div class="stats" style="margin:10px 0">${st('Efectivo',pg('Efectivo'))}${st('Transferencia',pg('Transferencia'))}${st('Crédito',pg('Crédito'))}${otros.map(k=>st(k,pg(k))).join('')}</div>
     <table><tbody><tr><td>Efectivo de las ventas</td><td class="n">${fm(c.efectivo)}</td></tr>${c.cobrosEf?`<tr><td>Más cobros en efectivo (créditos y envases)</td><td class="n">+ ${fm(c.cobrosEf)}</td></tr>`:''}<tr><td>Menos gastos con foto</td><td class="n">${c.totalGastos?'− ':''}${fm(c.totalGastos)}</td></tr></tbody></table>
+    ${cuadGs(d)}
     ${cnc?`<p class="note">También cobraron ${fm(cnc)} de créditos o envases por transferencia o tarjeta: no es efectivo.</p>`:''}
     ${rv.length?`<p class="alerta">Hay ${rv.length} ${rv.length===1?'gasto':'gastos'} por revisar (${fm(sumG(rv))}). Todavía no se ${rv.length===1?'resta':'restan'}; apruébalos al hacer el corte.</p>`:''}
     ${ids.map(id=>{const k=todos(cm).find(x=>x.id===id);if(!k)return '<p class="kv">Ya tiene corte.</p>';const df=difTxt(k.diferencia||0),mas=!k.dia&&(k.ventas||[]).some(v=>v.f!==cdDia);
       return `<p class="kv">✓ En el corte ${esc(k.numero)} hecho el <b>${fTxt(k.fecha)}</b>${mas?' (junto con otros días)':''}: <b style="color:${df[1]}">${df[0]}</b></p>`}).join('')}
-    ${parte?`<p class="alerta">Una parte ya tiene corte. Falta cortar ${fm(cp.total)} en ventas y recibir <b>${fm(cp.esperado)}</b> en efectivo.</p>`:''}
+    ${parte?`<p class="alerta">Una parte ya tiene corte. Falta cortar ${fm(cp.total)} en ventas y ${cp.reponer?`reponer <b>${fm(cp.reponer)}</b> por gastos`:`recibir <b>${fm(cp.esperado)}</b> en efectivo`}.</p>`:''}
     <div class="acts">${hayP?`<button class="pri" id="cdCorte">Hacer corte del ${fTxt(cdDia)}</button>`:''}${d.vs.length?`<button id="cdVer" style="flex:1">${cdVer?'Ocultar ventas':'Ver y editar ventas'}</button>`:''}</div>
     <button id="cdMas" style="width:100%;margin-top:8px;border-style:dashed">+ Agregar venta que faltó este día</button>
     ${cdVer?`<p class="note" style="margin-top:12px">Toca una venta para ver sus productos o editarla.</p>`+d.vs.map(v=>{const ab=cdAb===v.id;return `<div class="tk${v.corte===''?'':' done'}" style="background:var(--card2)"><button class="tkh" data-cv="${esc(v.id)}" aria-expanded="${ab}" style="grid-template-columns:minmax(0,1fr) auto"><span class="c">${esc((v.cliente||{}).nombre||'Consumidor final')}<small style="display:block;color:var(--mut)">${esc(v.hora||'')} · ${esc(v.vendedorNombre||'')}</small><small style="display:block;white-space:normal">${pagoDet(v)}</small></span><span class="t">${fm(v.total)}</span></button>
@@ -1808,6 +1813,9 @@ $('#cdPrev').addEventListener('click',()=>irDia(masDias(cdDia,-1)));
 $('#cdNext').addEventListener('click',()=>irDia(masDias(cdDia,1)));
 $('#cdPto').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b){cdPto=b.dataset.cp;renderCuad()}});
 $('#cdB').addEventListener('click',e=>{
+  const gs=e.target.closest('[data-gsi]'),gn=e.target.closest('[data-gno]');
+  if(gs){db.collection('gastos').doc(gs.dataset.gsi).update({corte:'',origen:'caja'}).catch(errW);toast('Listo: se resta del corte');return}
+  if(gn){db.collection('gastos').doc(gn.dataset.gno).update({corte:firebase.firestore.FieldValue.delete(),origen:'otro'}).catch(errW);toast('Listo: ya no se resta del corte');return}
   if(e.target.closest('#cdVer')){cdVer=!cdVer;cdAb=null;renderCuad();return}
   const o=e.target.closest('[data-cv]');if(o){cdAb=cdAb===o.dataset.cv?null:o.dataset.cv;renderCuad();return}
   const ed=e.target.closest('[data-ced]');if(ed){const v=(vm[cdDia.slice(0,7)]||[]).find(x=>x.id===ed.dataset.ced);if(!v)return;cuadR=cdDia;editarVenta(v);return}
@@ -1824,23 +1832,27 @@ function gastosPer(pend,q=filPto){return todos(gm).filter(g=>(pend?g.estado==='r
 async function fotoComp(f){const url=URL.createObjectURL(f);const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url});
   const mk=(M,q)=>{const k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',q)};
   const o={full:mk(1100,0.6),thumb:mk(140,0.6)};URL.revokeObjectURL(url);return o}
-let gPt='';
+let gPt='',gOr='';
+$('#gOri').addEventListener('click',e=>{const b=e.target.closest('[data-gor]');if(!b)return;gOr=b.dataset.gor;pintaOr()});
+function pintaOr(){$$('[data-gor]').forEach(x=>x.classList.toggle('on',x.dataset.gor===gOr))}
 $('#gPto').addEventListener('click',e=>{const b=e.target.closest('[data-gpt]');if(!b)return;gPt=b.dataset.gpt;$$('[data-gpt]').forEach(x=>x.classList.toggle('on',x===b))});
 $('#gTipo').addEventListener('change',()=>{const o=$('#gTipo').value==='Otros';$('#gDesL').textContent=o?'Descripción (obligatoria)':'Descripción (opcional)'});
-$('#gFoto').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{gFotoD=await fotoComp(f);$('#gPrev').innerHTML=`<img src="${gFotoD.full}" alt="Foto del gasto">`}catch(er){toast('No se pudo leer esa foto. Prueba con otra.',1)}e.target.value=''});
+function gPinta(){const h=!!gFotoD;$('#gPrev').classList.toggle('hide',!h);$('#gPrev').innerHTML=h?`<img src="${gFotoD.full}" alt="Foto del gasto">`:'';$('#gTomar').textContent=h?'Tomar otra':'Tomar foto';$('#gCargar').textContent=h?'Cargar otra':'Cargar foto'}
+['#gFoto','#gFotoC'].forEach(q=>$(q).addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{gFotoD=await fotoComp(f);gPinta()}catch(er){toast('No se pudo leer esa foto. Prueba con otra.',1)}e.target.value=''}));
 $('#gSave').addEventListener('click',async()=>{
   if(gGuardando)return;const tipo=$('#gTipo').value,m=$('#gMon').value.trim().replace(',','.'),desc=$('#gDes').value.trim(),fecha=esAdmin&&$('#gFec').value?$('#gFec').value:hoy();
   if(!gPt)return toast('Elige de qué punto sale el dinero.',1);
+  if(esAdmin&&!gOr)return toast('Elige con qué dinero se pagó.',1);
   if(m===''||!(+m>0))return toast('Escribe el monto del gasto.',1);
   if(tipo==='Otros'&&!desc)return toast('Escribe qué se compró.',1);
   if(!gFotoD)return toast('Falta la foto del tiquete o del producto.',1);
   gGuardando=true;$('#gSave').disabled=true;
   try{const fr=db.collection('fotos').doc(),gr=db.collection('gastos').doc(),bt=db.batch();
     bt.set(fr,{img:gFotoD.full,vendedor:uid,ts:Date.now(),tipo:'gasto'});
-    bt.set(gr,{fecha,mes:fecha.slice(0,7),punto:gPt,tipo,desc,monto:r2(+m),foto:fr.id,thumb:gFotoD.thumb,vendedor:uid,vendedorNombre:me.nombre||'',ts:Date.now(),estado:esAdmin?'aprobado':'revisar',...(esAdmin?{}:{corte:''})});
+    bt.set(gr,{fecha,mes:fecha.slice(0,7),punto:gPt,tipo,desc,monto:r2(+m),foto:fr.id,thumb:gFotoD.thumb,vendedor:uid,vendedorNombre:me.nombre||'',ts:Date.now(),estado:esAdmin?'aprobado':'revisar',...(esAdmin?(gOr==='caja'?{corte:'',origen:'caja'}:{origen:'otro'}):{corte:''})});
     bt.commit().catch(errW);
     toast(esAdmin?'Gasto guardado':'Gasto enviado. Queda por revisar.');
-    $('#gMon').value='';$('#gDes').value='';gFotoD=null;$('#gPrev').textContent='Tomar foto';gMes=fecha.slice(0,7);ensureMes(gMes);renderGastos();
+    $('#gMon').value='';$('#gDes').value='';gFotoD=null;gPinta();gOr='';pintaOr();gMes=fecha.slice(0,7);ensureMes(gMes);renderGastos();
   }catch(e){errW(e)}finally{gGuardando=false;$('#gSave').disabled=false}
 });
 $('#gmPrev').addEventListener('click',()=>{gMes=mesMas(gMes,-1);ensureMes(gMes);renderGastos()});
@@ -1850,7 +1862,7 @@ const ES={revisar:['rev','Por revisar'],aprobado:['apr','Aprobado'],rechazado:['
 function renderGastos(){
   if(!uid)return;const pendAll=Object.values(gm).flat().filter(g=>g.estado==='revisar').length;
   $('#gBadge').textContent=pendAll;$('#gBadge').classList.toggle('hide',!esAdmin||!pendAll);
-  $('#gNote').textContent=esAdmin?'Sin foto el gasto no se puede guardar. Los tuyos quedan aprobados de una vez.':'Sin foto el gasto no se puede guardar. Queda "Por revisar" hasta que el administrador lo apruebe.';
+  $('#gNote').textContent=esAdmin?'Sin foto el gasto no se puede guardar. Los tuyos quedan aprobados de una vez. Los pagados con efectivo de las ventas se restan en el corte.':'Sin foto el gasto no se puede guardar. Queda "Por revisar" hasta que el administrador lo apruebe.';
   if(!$('#gFec').value)$('#gFec').value=hoy();
   {const s=$('#gVen'),cur=s.value;s.innerHTML='<option value="">Todos</option>'+usuarios.map(u=>`<option value="${esc(u.id)}">${esc(u.nombre||u.email)}</option>`).join('');s.value=cur}
   $('#gmTxt').textContent=mesTxt(gMes);$('#gmNext').disabled=gMes>=hoy().slice(0,7);
